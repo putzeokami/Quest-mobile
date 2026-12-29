@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {UI} from './ui.js';
 import {damp} from '../core/util.js';
+import {toUI} from '../vr/pipe.js';
 const M=(o)=>new THREE.MeshBasicMaterial({toneMapped:false,fog:false,transparent:true,...o});
 function outline(w,h,r,n=8){const p=[],W=w/2,H=h/2;for(const[cx,cy,a]of[[W-r,H-r,0],[-W+r,H-r,1],[-W+r,-H+r,2],[W-r,-H+r,3]])for(let i=0;i<=n;i++){const t=(a+i/n)*Math.PI/2;p.push([cx+Math.cos(t)*r,cy+Math.sin(t)*r]);}
   const o=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],k=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.09));for(let j=0;j<k;j++)o.push([a[0]+(b[0]-a[0])*j/k,a[1]+(b[1]-a[1])*j/k]);}return o;}
@@ -15,7 +16,9 @@ export class Panel{
     this.g.clear();this.tex?.dispose();const W=this.width,H=W*this.h/this.w,r=this.radius/this.w*W,seg=Math.max(12,Math.round(W*22));this.H=H;
     this.tex=new THREE.CanvasTexture(this.ui.cv);this.tex.colorSpace=THREE.SRGBColorSpace;this.tex.anisotropy=8;this.tex.generateMipmaps=true;this.tex.minFilter=THREE.LinearMipmapLinearFilter;
     const bendG=(g,z)=>{const p=g.attributes.position;for(let i=0;i<p.count;i++){const q=this.bend(p.getX(i),p.getY(i),z);p.setXYZ(i,...q);}g.computeVertexNormals();return g;};
-    const front=new THREE.Mesh(bendG(new THREE.PlaneGeometry(W,H,seg,1),.001),M({map:this.tex,opacity:this.opacity,alphaTest:.01}));front.renderOrder=this.order+2;this.face=front;front.userData.panel=this;
+    const front=new THREE.Mesh(bendG(new THREE.PlaneGeometry(W,H,seg,1),.001),M({map:this.tex,opacity:this.opacity,alphaTest:.01}));front.renderOrder=this.order+2;
+    // amostra um nível mais fino da textura: letras nítidas em vez de borradas
+    front.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','diffuseColor*=texture2D(map,vMapUv,-.8);');};this.face=front;front.userData.panel=this;
     // costas e borda, com brilho suave na aresta de cima
     const pts=outline(W-.002,H-.002,r),d=this.depth,pos=[],col=[],idx=[],n=pts.length;
     pts.forEach(([x,y])=>{const k=.12+.42*Math.pow(Math.max(0,y/H+.5),2);for(const[z,s]of[[0,1],[-d*.5,.75],[-d,.35]]){pos.push(...this.bend(x*(z===-d?.994:1),y*(z===-d?.994:1),z));col.push(k*s,k*s,k*s*1.06);}});
@@ -28,6 +31,7 @@ export class Panel{
     this.g.add(halo,back,edge,front);
     if(this.grab){const L=Math.min(.34,W*.16),b=new THREE.CapsuleGeometry(.0085,L,4,10);b.rotateZ(Math.PI/2);this.bar=new THREE.Mesh(b,M({color:'#fff',opacity:.85}));this.bar.position.set(0,-H/2-.045,.012);this.bar.renderOrder=this.order+2;
       const ht=new THREE.Mesh(new THREE.PlaneGeometry(L+.16,.085),new THREE.MeshBasicMaterial({visible:false}));ht.position.copy(this.bar.position);ht.userData.grab=this;this.grabHit=ht;this.g.add(this.bar,ht);}
+    if(this.screen){this.screen.key=null;}toUI(this.g);
   }
   mask(){const c=document.createElement('canvas');c.width=256;c.height=Math.max(16,Math.round(256*this.h/this.w));const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.fillStyle='#fff';x.beginPath();x.roundRect(0,0,c.width,c.height,this.radius*256/this.w);x.fill();return new THREE.CanvasTexture(c);}
   size(w,h,width){if(w===this.w&&h===this.h)return;this.w=w;this.h=h;this.width=width;this.ui.resize(w,h,this.res);this.build();this.dirty=true;}
@@ -42,9 +46,9 @@ export class Panel{
   // eventos do ponteiro, em uv
   xy(uv){return[uv.x*this.w,(1-uv.y)*this.h];}
   hover(uv){const u=this.ui;let id=null;if(uv){const[x,y]=this.xy(uv);id=u.at(x,y)?.id??null;}if(id!==u.hov){u.hov=id;this.dirty=true;return id!==null;}return false;}
-  press(uv){const[x,y]=this.xy(uv),h=this.ui.at(x,y);this.ui.down=h?.id;this.act={h,x,y,y0:y,moved:false,reg:h?.drag?null:this.ui.region(x,y)};if(h?.drag){h.drag(x);}this.dirty=true;return!!h;}
-  drag(uv){const a=this.act;if(!a||!uv)return;const[x,y]=this.xy(uv);if(a.h?.drag){a.h.drag(x);this.dirty=true;return;}
+  press(uv){const[x,y]=this.xy(uv),h=this.ui.at(x,y);this.ui.down=h?.id;if(h?.raw){this.act={h,x,y,raw:true};h.raw('down',x,y);return false;}this.act={h,x,y,y0:y,moved:false,reg:h?.drag?null:this.ui.region(x,y)};if(h?.drag){h.drag(x);}this.dirty=true;return!!h;}
+  drag(uv){const a=this.act;if(!a||!uv)return;const[x,y]=this.xy(uv);if(a.raw){a.x=x;a.y=y;a.h.raw('move',x,y);return;}if(a.h?.drag){a.h.drag(x);this.dirty=true;return;}
     if(!a.moved&&Math.hypot(x-a.x,y-a.y0)>22){a.moved=true;this.ui.down=null;}if(a.moved&&a.reg){a.reg.S.v=Math.max(0,Math.min(a.reg.S.max,a.reg.S.v-(y-a.y)));this.dirty=true;}a.y=y;}
-  release(){const a=this.act;this.act=null;this.ui.down=null;this.dirty=true;if(a&&!a.moved&&a.h?.click){a.h.click();return true;}return false;}
-  scrollBy(uv,d){const[x,y]=this.xy(uv),r=this.ui.region(x,y);if(r){r.S.v=Math.max(0,Math.min(r.S.max,r.S.v+d));this.dirty=true;return true;}return false;}
+  release(){const a=this.act;this.act=null;if(a?.raw){a.h.raw('up',a.x,a.y);return false;}this.ui.down=null;this.dirty=true;if(a&&!a.moved&&a.h?.click){a.h.click();return true;}return false;}
+  scrollBy(uv,d){const[x,y]=this.xy(uv),q=this.ui.at(x,y);if(q?.wheel){q.wheel(x,y,d);return true;}const r=this.ui.region(x,y);if(r){r.S.v=Math.max(0,Math.min(r.S.max,r.S.v+d));this.dirty=true;return true;}return false;}
 }
