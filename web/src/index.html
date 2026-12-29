@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Quest Mobile</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#1a0f14"><meta name="mobile-web-app-capable" content="yes">
+<style>/*CSS*/</style></head><body>
+<canvas id="gl"></canvas><div id="fade"></div><div id="flash"></div>
+<div id="hud" hidden>
+ <nav id="top"><button id="bHome">Início</button><button id="bHands">Controles</button><button id="bRec">Recentrar</button><button id="bVR">VR Box</button><button id="bMenu" class="ic" aria-label="Menu rápido">☰</button><button id="bFold" class="ic" aria-label="Esconder botões">▲</button></nav>
+ <div class="pad l"><div class="row"><button id="bTP">SALTAR</button></div><div class="row"><button id="bLT" class="t">GATILHO E</button><button id="bLG">AGARRAR</button></div><div class="low"><div id="sL" class="stick"><i></i><em>ANDAR</em></div><div class="col"><button id="bY" class="r">Y</button><button id="bX" class="r">X</button></div></div></div>
+ <div class="pad rr"><div class="row"><button id="bLook">VISÃO</button></div><div class="row"><button id="bRG">AGARRAR</button><button id="bRT" class="t">GATILHO</button></div><div class="low"><div class="col"><button id="bB" class="r">B</button><button id="bA" class="r">A</button></div><div id="sR" class="stick"><i></i><em>PONTEIRO</em></div></div></div>
+ <button id="rec" hidden><b></b>Parar gravação</button><div id="fps" hidden></div><div id="turn">Vire o celular na horizontal para ver tudo</div><button id="exitVR">✕</button>
+</div>
+<div id="boot"><div id="stage3"><div id="glow"></div><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div id="sparks"></div></div>
+ <div id="mark"><svg viewBox="0 0 200 150" width="200" height="150"><defs><linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#ff8f5e"/></linearGradient><linearGradient id="gp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9c8cff"/><stop offset="1" stop-color="#4d7dff"/></linearGradient></defs><g class="sun"><circle cx="100" cy="58" r="36" fill="url(#gs)"/></g><g class="vis"><path d="M22 74Q100 100 178 74Q186 72 186 80V112Q186 119 179 121Q100 146 21 121Q14 119 14 112V80Q14 72 22 74Z" fill="url(#gp)"/><path d="M30 86Q62 96 92 98" stroke="#fff" stroke-opacity=".75" stroke-width="6" stroke-linecap="round" fill="none"/></g></svg><h1>Quest <span>Mobile</span></h1></div><i id="bar"><em></em></i></div>
+<div id="fail" hidden><b></b><p></p><button id="reload" onclick="location.reload()">Recarregar</button></div>
+<script>/*JS*/</script></body></html>

@@ -1,0 +1,40 @@
+name: Gerar APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # aceita o projeto solto no repositório ou só o ZIP enviado
+      - name: Abrir o projeto
+        run: |
+          if [ ! -d android ]; then unzip -oq "$(ls *.zip | head -n 1)"; fi
+          test -f android/app/src/main/assets/index.html
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      # a chave não fica no repositório; o cache mantém a mesma entre compilações
+      - uses: actions/cache@v4
+        with:
+          path: android/app/vrhome-teste.jks
+          key: chave-teste-v1
+      - name: Preparar a chave de assinatura
+        run: |
+          K=android/app/vrhome-teste.jks
+          [ -f "$K" ] || keytool -genkeypair -keystore "$K" -storepass vrhome-teste -keypass vrhome-teste -alias vrhome -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Quest Mobile Teste"
+      - name: Compilar
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+      - run: cp android/app/build/outputs/apk/release/app-release.apk VR-Home-Mobile.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VR-Home-Mobile-APK
+          path: VR-Home-Mobile.apk
+          if-no-files-found: error
