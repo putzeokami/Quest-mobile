@@ -116,13 +116,29 @@ public class ShellService extends IShell.Stub {
         p.toolType = MotionEvent.TOOL_TYPE_FINGER;
         MotionEvent.PointerCoords c = new MotionEvent.PointerCoords();
         c.x = x; c.y = y; c.size = 1;
-        c.pressure = action == MotionEvent.ACTION_UP ? 0 : 1;
+        c.pressure = 1;
         if (scroll != 0) c.setAxisValue(MotionEvent.AXIS_VSCROLL, scroll);
         return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, new MotionEvent.PointerProperties[]{p}, new MotionEvent.PointerCoords[]{c}, 0, 0, 1, 1, 0, 0, source, 0);
     }
 
-    @Override public void touch(int display, long down, int action, float x, float y) {
-        if (screens.containsKey(display)) send(motion(down, action, x, y, InputDevice.SOURCE_TOUCHSCREEN, 0), display);
+    // vários dedos no mesmo gesto: ids[i] é o dedo que está em xy[2i], xy[2i+1]
+    @Override public void touches(int display, long down, int action, int[] ids, float[] xy) {
+        if (screens.containsKey(display)) send(fingers(down, action, ids, xy), display);
+    }
+    static MotionEvent fingers(long down, int action, int[] ids, float[] xy) {
+        int n = ids.length;
+        MotionEvent.PointerProperties[] p = new MotionEvent.PointerProperties[n];
+        MotionEvent.PointerCoords[] c = new MotionEvent.PointerCoords[n];
+        for (int i = 0; i < n; i++) {
+            p[i] = new MotionEvent.PointerProperties(); p[i].id = ids[i]; p[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            c[i] = new MotionEvent.PointerCoords(); c[i].x = xy[2 * i]; c[i].y = xy[2 * i + 1]; c[i].size = 1; c[i].pressure = 1;
+        }
+        return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, n, p, c, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+    }
+    // troca para onde a imagem do app vai: painel da cena ou tela cheia
+    @Override public void surface(int display, Surface s) {
+        VirtualDisplay d = screens.get(display);
+        if (d != null) d.setSurface(s);
     }
     @Override public void scroll(int display, float x, float y, float d) {
         if (screens.containsKey(display)) send(motion(SystemClock.uptimeMillis(), MotionEvent.ACTION_SCROLL, x, y, InputDevice.SOURCE_MOUSE, d), display);

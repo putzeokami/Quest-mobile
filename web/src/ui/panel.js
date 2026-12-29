@@ -10,7 +10,7 @@ let shadowTex;
 function glowTex(){if(shadowTex)return shadowTex;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,128,128);x.filter='blur(6px)';x.fillStyle='#fff';x.beginPath();x.roundRect(14,14,100,100,8);x.fill();return shadowTex=new THREE.CanvasTexture(c);}
 export class Panel{
   // width em metros; w/h em unidades de desenho; curve = raio da curvatura
-  constructor(o){Object.assign(this,{curve:2.4,depth:.022,res:1.25,radius:22,opacity:.975},o);this.g=new THREE.Group();this.g.userData.panel=this;this.open=1;this.vis=true;this.ui=new UI(this.w,this.h,this.res);this.build();this.dirty=true;}
+  constructor(o){Object.assign(this,{curve:2.4,depth:.022,res:1.25,radius:22,opacity:.975},o);this.g=new THREE.Group();this.g.userData.panel=this;this.open=1;this.acts={};this.vis=true;this.ui=new UI(this.w,this.h,this.res);this.build();this.dirty=true;}
   bend(x,y,z=0){const R=this.curve,a=x/R;return[Math.sin(a)*(R-z),y,R-Math.cos(a)*(R-z)];}
   build(){
     this.g.clear();this.tex?.dispose();const W=this.width,H=W*this.h/this.w,r=this.radius/this.w*W,seg=Math.max(12,Math.round(W*22));this.H=H;
@@ -45,10 +45,11 @@ export class Panel{
   }
   // eventos do ponteiro, em uv
   xy(uv){return[uv.x*this.w,(1-uv.y)*this.h];}
-  hover(uv){const u=this.ui;let id=null;if(uv){const[x,y]=this.xy(uv);id=u.at(x,y)?.id??null;}if(id!==u.hov){u.hov=id;this.dirty=true;return id!==null;}return false;}
-  press(uv){const[x,y]=this.xy(uv),h=this.ui.at(x,y);this.ui.down=h?.id;if(h?.raw){this.act={h,x,y,raw:true};h.raw('down',x,y);return false;}this.act={h,x,y,y0:y,moved:false,reg:h?.drag?null:this.ui.region(x,y)};if(h?.drag){h.drag(x);}this.dirty=true;return!!h;}
-  drag(uv){const a=this.act;if(!a||!uv)return;const[x,y]=this.xy(uv);if(a.raw){a.x=x;a.y=y;a.h.raw('move',x,y);return;}if(a.h?.drag){a.h.drag(x);this.dirty=true;return;}
-    if(!a.moved&&Math.hypot(x-a.x,y-a.y0)>22){a.moved=true;this.ui.down=null;}if(a.moved&&a.reg){a.reg.S.v=Math.max(0,Math.min(a.reg.S.max,a.reg.S.v-(y-a.y)));this.dirty=true;}a.y=y;}
-  release(){const a=this.act;this.act=null;if(a?.raw){a.h.raw('up',a.x,a.y);return false;}this.ui.down=null;this.dirty=true;if(a&&!a.moved&&a.h?.click){a.h.click();return true;}return false;}
+  // k = qual mão. As duas podem usar o mesmo painel ao mesmo tempo
+  hover(uv,k='right'){const u=this.ui;let id=null;if(uv){const[x,y]=this.xy(uv);id=u.at(x,y)?.id??null;}if(id!==u.hh[k]){u.hh[k]=id;this.dirty=true;return id!==null;}return false;}
+  press(uv,k='right'){const[x,y]=this.xy(uv),h=this.ui.at(x,y),n=k==='left'?1:0;this.ui.dd[k]=h?.id;if(h?.raw){this.acts[k]={h,x,y,raw:true};h.raw('down',x,y,n);return false;}this.acts[k]={h,x,y,y0:y,moved:false,reg:h?.drag?null:this.ui.region(x,y)};if(h?.drag){h.drag(x);}this.dirty=true;return!!h;}
+  drag(uv,k='right'){const a=this.acts[k];if(!a||!uv)return;const[x,y]=this.xy(uv);if(a.raw){if(Math.abs(x-a.x)+Math.abs(y-a.y)<.4)return;a.x=x;a.y=y;a.h.raw('move',x,y,k==='left'?1:0);return;}if(a.h?.drag){a.h.drag(x);this.dirty=true;return;}
+    if(!a.moved&&Math.hypot(x-a.x,y-a.y0)>22){a.moved=true;this.ui.dd[k]=null;}if(a.moved&&a.reg){a.reg.S.v=Math.max(0,Math.min(a.reg.S.max,a.reg.S.v-(y-a.y)));this.dirty=true;}a.y=y;}
+  release(k='right'){const a=this.acts[k];this.acts[k]=null;if(a?.raw){a.h.raw('up',a.x,a.y,k==='left'?1:0);return false;}this.ui.dd[k]=null;this.dirty=true;if(a&&!a.moved&&a.h?.click){a.h.click();return true;}return false;}
   scrollBy(uv,d){const[x,y]=this.xy(uv),q=this.ui.at(x,y);if(q?.wheel){q.wheel(x,y,d);return true;}const r=this.ui.region(x,y);if(r){r.S.v=Math.max(0,Math.min(r.S.max,r.S.v+d));this.dirty=true;return true;}return false;}
 }

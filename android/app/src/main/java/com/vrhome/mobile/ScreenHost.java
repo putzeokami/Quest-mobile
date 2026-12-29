@@ -37,8 +37,10 @@ import android.widget.FrameLayout;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -52,7 +54,8 @@ class ScreenHost {
     final String id = "t" + SEQ.incrementAndGet() + "-" + Long.toHexString(System.nanoTime());
     private final MainActivity a;
     private final boolean web;
-    private final int w, h, dpi, fps;
+    final int w, h;
+    private final int dpi, fps;
     private final LinkedBlockingQueue<byte[]> queue = new LinkedBlockingQueue<>();
     private final HandlerThread thread = new HandlerThread("tela");
     private MediaCodec enc;
@@ -62,6 +65,9 @@ class ScreenHost {
     private VirtualDisplay vd;
     private Page page;
     private volatile int shellDisplay = -1;
+    private volatile Surface view; // quando está em tela cheia, a imagem vai direto para cá
+    private static class Finger { int key, id; float x, y; }
+    private final ArrayList<Finger> fingers = new ArrayList<>();
     private long down;
     private float dx, dy;
     private boolean moved;
@@ -245,7 +251,7 @@ class ScreenHost {
             if (c == null) { event("error", "text", "Este app não tem tela para abrir."); return; }
             IShell s = Shell.get(a);
             if (s == null) { event("error", "text", "O Shizuku não respondeu. Abra o Shizuku e toque em Iniciar."); return; }
-            int d = s.createDisplay("Quest Mobile", w, h, dpi, surface);
+            int d = s.createDisplay("Quest Mobile", w, h, dpi, view != null ? view : surface);
             if (closed) { s.release(d); return; }
             shellDisplay = d;
             String out = s.start(c.getPackageName() + "/" + c.getClassName(), d);
@@ -254,23 +260,42 @@ class ScreenHost {
     }
 
     // ---------- comandos vindos da cena ----------
-    void touch(int action, float x, float y) {
+    // cada dedo tem uma chave; o Android recebe todos juntos, como em uma tela de verdade
+    synchronized void touch(int key, int action, float x, float y) {
+        int at = -1;
+        for (int i = 0; i < fingers.size(); i++) if (fingers.get(i).key == key) at = i;
         final long t0 = SystemClock.uptimeMillis();
-        if (action == MotionEvent.ACTION_DOWN) { down = t0; dx = x; dy = y; moved = false; }
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (at >= 0) touch(key, MotionEvent.ACTION_UP, fingers.get(at).x, fingers.get(at).y);
+            Finger f = new Finger();
+            f.key = key; f.x = x; f.y = y;
+            for (boolean used = true; used; ) { used = false; for (Finger o : fingers) if (o.id == f.id) used = true; if (used) f.id++; }
+            fingers.add(f);
+            at = fingers.size() - 1;
+            if (at == 0) { down = t0; dx = x; dy = y; moved = false; } else moved = true;
+        } else {
+            if (at < 0) return;
+            fingers.get(at).x = x; fingers.get(at).y = y;
+        }
         if (Math.hypot(x - dx, y - dy) > 28) moved = true;
+        final int n = fingers.size();
+        final int act = action == MotionEvent.ACTION_MOVE ? action : n == 1 ? action : (action == MotionEvent.ACTION_DOWN ? MotionEvent.ACTION_POINTER_DOWN : MotionEvent.ACTION_POINTER_UP) | at << MotionEvent.ACTION_POINTER_INDEX_SHIFT;
+        final int[] ids = new int[n];
+        final float[] xy = new float[2 * n];
+        for (int i = 0; i < n; i++) { ids[i] = fingers.get(i).id; xy[2 * i] = fingers.get(i).x; xy[2 * i + 1] = fingers.get(i).y; }
+        if (action == MotionEvent.ACTION_UP) fingers.remove(at);
         final long t = down;
-        final boolean tap = action == MotionEvent.ACTION_UP && !moved && t0 - t < 700;
+        final boolean tap = act == MotionEvent.ACTION_UP && !moved && t0 - t < 700;
         if (web) a.runOnUiThread(() -> {
             if (page == null || page.v == null) return;
-            MotionEvent e = MotionEvent.obtain(t, t0, action, x, y, 0);
-            e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            MotionEvent e = ShellService.fingers(t, act, ids, xy);
             View r = page.getWindow().getDecorView();
             r.dispatchTouchEvent(e);
             e.recycle();
             // depois de um toque, vê se um campo de texto ficou ativo para abrir o teclado da cena
             if (tap) { asked = false; for (int d : new int[]{250, 800}) r.postDelayed(() -> { if (page != null && page.full == null && !asked) page.v.evaluateJavascript(FOCUS, this::focus); }, d); }
         });
-        else shell(s -> s.touch(shellDisplay, t, action, x, y));
+        else shell(s -> s.touches(shellDisplay, t, act, ids, xy));
     }
     private void focus(String j) {
         if (j == null || j.equals("null") || asked) return;
@@ -321,7 +346,21 @@ class ScreenHost {
             try { Bundle b = new Bundle(); b.putInt(MediaCodec.PARAMETER_KEY_SUSPEND, p ? 1 : 0); if (enc != null) enc.setParameters(b); if (!p) keyframe(); } catch (IllegalStateException ignored) { }
             return;
         }
-        a.runOnUiThread(() -> { if (page == null || page.v == null || vd == null) return; if (p) { page.v.onPause(); vd.setSurface(null); } else { vd.setSurface(surface); page.v.onResume(); keyframe(); } });
+        a.runOnUiThread(() -> { if (page == null || page.v == null || vd == null) return; if (p) { page.v.onPause(); vd.setSurface(null); } else { vd.setSurface(view != null ? view : surface); page.v.onResume(); keyframe(); } });
+    }
+
+    /** Tela cheia: o Android desenha direto na tela do celular, sem codificar vídeo. Com null, volta para o painel. */
+    void full(Surface s) {
+        view = s;
+        if (closed) return;
+        if (web) { if (vd != null) vd.setSurface(s != null ? s : surface); }
+        else {
+            CountDownLatch done = new CountDownLatch(1);
+            shell(x -> { try { x.surface(shellDisplay, s != null ? s : surface); } finally { done.countDown(); } });
+            // a superfície antiga deixa de existir logo depois daqui
+            if (s == null) try { done.await(300, TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) { }
+        }
+        if (s == null) keyframe();
     }
 
     private interface Call { void run(IShell s) throws Exception; }

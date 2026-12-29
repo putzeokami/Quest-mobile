@@ -8,6 +8,9 @@ export const C={bg:'#25272a',side:'#1a1b1d',strip:'#131416',card:'#34373b',card2
 const F='Inter,Roboto,Arial,sans-serif';
 export class UI{
   constructor(w,h,scale){this.cv=document.createElement('canvas');this.resize(w,h,scale);this.scrolls={};this.hov=null;this.down=null;this.hits=[];}
+  // cada mão tem o próprio destaque; quem escreve em hov/down direto vale para as duas
+  get hov(){return this.hh.right??this.hh.left;} set hov(v){this.hh={left:v,right:v};}
+  get down(){return this.dd.right??this.dd.left;} set down(v){this.dd={left:v,right:v};}
   resize(w,h,scale){this.w=w;this.h=h;this.k=scale;this.cv.width=Math.round(w*scale);this.cv.height=Math.round(h*scale);this.c=this.cv.getContext('2d');}
   begin(){const c=this.c;c.setTransform(this.k,0,0,this.k,0,0);c.clearRect(0,0,this.w,this.h);this.hits=[];this.oy=0;this.clip=null;this.regions=[];c.textBaseline='middle';}
   rect(x,y,w,h,r=0,fill,stroke,lw=2){const c=this.c;c.beginPath();r?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.stroke();}}
@@ -15,7 +18,7 @@ export class UI{
   para(s,x,y,w,{size=20,lh=1.4,lines=9,...o}={}){const c=this.c;c.font=`${o.weight||400} ${size}px ${F}`;let l='',n=0;const out=[];for(const word of String(s).split(' ')){if(c.measureText(l+word).width>w&&l){out.push(l.trim());l='';}l+=word+' ';}out.push(l.trim());for(const t of out.slice(0,lines)){this.text(n===lines-1&&out.length>lines?t+'…':t,x,y+n*size*lh,{size,...o,max:w+4});n++;}return n*size*lh;}
   icon(n,x,y,s=26,color=C.txt,w=2,fill){icon(this.c,n,x,y,s,color,w,fill);}
   // registra uma área clicável; devolve o estado dela
-  hit(id,x,y,w,h,o={}){const H={id,x,y:y+this.oy,w,h,...o};if(this.clip){const a=this.clip,y0=Math.max(H.y,a.y),y1=Math.min(H.y+h,a.y+a.h);if(y1<=y0)return{};H.y=y0;H.h=y1-y0;H.oy=this.oy;}this.hits.push(H);return{h:this.hov===id,d:this.down===id&&this.hov===id};}
+  hit(id,x,y,w,h,o={}){const H={id,x,y:y+this.oy,w,h,...o};if(this.clip){const a=this.clip,y0=Math.max(H.y,a.y),y1=Math.min(H.y+h,a.y+a.h);if(y1<=y0)return{};H.y=y0;H.h=y1-y0;H.oy=this.oy;}this.hits.push(H);const a=this.hh,b=this.dd;return{h:a.left===id||a.right===id,d:a.left===id&&b.left===id||a.right===id&&b.right===id};}
   card(id,x,y,w,h,{r=12,fill=C.card,click,sel,...o}={}){const s=click?this.hit(id,x,y,w,h,{click,...o}):{};this.rect(x,y,w,h,r,s.d?C.card2:s.h?C.hov:fill);if(sel||s.h)this.rect(x+1,y+1,w-2,h-2,r-1,null,sel?C.blueH:'rgba(255,255,255,.34)',2.5);return s;}
   button(id,x,y,w,h,{label,icon:ic,kind='grey',click,size=20,disabled,align}={}){
     const s=disabled?{}:this.hit(id,x,y,w,h,{click}),K={blue:[C.blue,C.blueH],grey:[C.card2,'#5a6068'],red:['#b9354a',C.red],ghost:['rgba(0,0,0,0)','rgba(255,255,255,.12)']}[kind];

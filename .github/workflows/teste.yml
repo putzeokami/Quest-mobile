@@ -16,7 +16,7 @@ jobs:
         with: { gradle-version: "8.9" }
       - run: |
           keytool -genkeypair -keystore android/app/vrhome-teste.jks -storepass vrhome-teste -keypass vrhome-teste -alias vrhome -keyalg RSA -keysize 2048 -validity 100 -dname "CN=t"
-          mkdir -p out; gradle -p android assembleDebug --no-daemon > out/gradle.txt 2>&1 || { tail -60 out/gradle.txt > out/erro.txt; touch falhou; }
+          mkdir -p out; gradle -p android assembleDebug --no-daemon > out/gradle.txt 2>&1 && gradle -p teste/toque assembleDebug --no-daemon >> out/gradle.txt 2>&1 || { tail -60 out/gradle.txt > out/erro.txt; touch falhou; }
       - if: hashFiles('falhou') == ''
         timeout-minutes: 30
         continue-on-error: true

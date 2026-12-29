@@ -93,7 +93,13 @@ public class Bridge {
     @JavascriptInterface public void screenClose(String id) { ScreenHost s = sc(id); if (s != null) s.close(); }
     @JavascriptInterface public void screenPause(String id, boolean p) { ScreenHost s = sc(id); if (s != null) s.pause(p); }
     @JavascriptInterface public void screenKeyframe(String id) { ScreenHost s = sc(id); if (s != null) s.keyframe(); }
-    @JavascriptInterface public void screenTouch(String id, int act, float x, float y) { ScreenHost s = sc(id); if (s != null) s.touch(act, x, y); }
+    @JavascriptInterface public void screenTouch(String id, int finger, int act, float x, float y) { ScreenHost s = sc(id); if (s != null) s.touch(finger, act, x, y); }
+    @JavascriptInterface public boolean screenFull(String id, boolean on, float x, float y, float w, float h) {
+        ScreenHost s = sc(id);
+        if (on && s == null) return false;
+        a.runOnUiThread(() -> a.full(on ? s : null, x, y, w, h));
+        return true;
+    }
     @JavascriptInterface public void screenScroll(String id, float x, float y, float d) { ScreenHost s = sc(id); if (s != null) s.scroll(x, y, d); }
     @JavascriptInterface public void screenNav(String id, String c, String arg) { ScreenHost s = sc(id); if (s != null) s.nav(c, arg); }
     @JavascriptInterface public void screenText(String id, String t, boolean enter) { ScreenHost s = sc(id); if (s != null) s.text(t, enter); }
