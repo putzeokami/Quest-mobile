@@ -172,7 +172,9 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() { back(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); immersive(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); immersive(); event("resume", "null"); }
-    @Override protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
+    // só para de desenhar quando some de vez: uma janela por cima, ou um app aberto no painel, não congela a cena
+    @Override protected void onStop() { if (web != null) web.onPause(); super.onStop(); }
+    @Override protected void onStart() { super.onStart(); if (web != null) web.onResume(); }
     @Override protected void onDestroy() { ScreenHost.closeAll(); if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
 
