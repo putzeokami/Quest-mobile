@@ -13,23 +13,23 @@ const busy=(u,r,t,err)=>{u.icon(err?'Info':'RotateCcw',r.x+r.w/2,r.y+r.h/2-46,54
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'');}catch{return u;}};
 
 export const navegador={title:'Navegador',icon:'Globe',area:a=>({x:0,y:TB,w:a.w,h:a.h-TB}),
-  screen(A,a){return A.browser&&!A.browser.error?{rect:this.area(a),src:A.browser}:null;},
-  draw(u,a,A){const b=A.browser,r=this.area(a);u.rect(0,0,a.w,TB,0,'#1f2124');
+  screen(A,a,win){return win.browser&&!win.browser.error?{rect:this.area(a),src:win.browser}:null;},
+  draw(u,a,A){const win=A.cur,b=win.browser,r=this.area(a);u.rect(0,0,a.w,TB,0,'#1f2124');
     const I=(id,x,ic,on,f,sel)=>u.button(id,x,6,50,44,{icon:ic,kind:sel?'blue':'ghost',disabled:!on,click:f});
-    I('nb',8,'ChevronLeft',!!b?.back,()=>b.nav('back'));I('nf',60,'ChevronRight',!!b?.fwd,()=>b.nav('fwd'));I('nr',112,'RotateCcw',!!b,()=>b.nav('reload'));I('nh',164,'House',!!b,()=>A.closeBrowser());
-    const s=u.hit('nu',224,6,a.w-224-222,44,{click:()=>A.openWebPrompt(b?.url)});u.rect(224,6,a.w-446,44,22,s.h?'#3a3e43':'#111214');u.icon(b&&b.url.startsWith('https')?'Lock':'Search',250,28,19,C.sub);u.text(b?(b.title?`${b.title}  ·  ${host(b.url)}`:b.url):'Pesquisar ou digitar um endereço',274,29,{size:19,max:a.w-446-70,color:b?C.txt:C.sub});
+    I('nb',8,'ChevronLeft',!!b?.back,()=>b.nav('back'));I('nf',60,'ChevronRight',!!b?.fwd,()=>b.nav('fwd'));I('nr',112,'RotateCcw',!!b,()=>b.nav('reload'));I('nh',164,'House',!!b,()=>A.closeBrowser(win));
+    const s=u.hit('nu',224,6,a.w-224-222,44,{click:()=>A.openWebPrompt(b?.url,win)});u.rect(224,6,a.w-446,44,22,s.h?'#3a3e43':'#111214');u.icon(b&&b.url.startsWith('https')?'Lock':'Search',250,28,19,C.sub);u.text(b?(b.title?`${b.title}  ·  ${host(b.url)}`:b.url):'Pesquisar ou digitar um endereço',274,29,{size:19,max:a.w-446-70,color:b?C.txt:C.sub});
     if(b&&b.progress<100&&b.progress>0)u.rect(224+16,46,(a.w-446-32)*b.progress/100,3,2,C.blueH);
-    I('nk',a.w-214,'Keyboard',!!b,()=>A.kb('Escrever na página','',v=>v&&b.text(v,false)));const sv=b&&S.web.some(w=>w.url===b.url);I('ns',a.w-162,'Star',!!b,()=>{if(sv)S.web=S.web.filter(w=>w.url!==b.url);else S.web.push({url:b.url,name:(b.title||host(b.url)).slice(0,28)});save();A.redraw();},sv);I('nc',a.w-110,'Film',!!b,()=>A.toggleCinema(),A.cinema);I('nx',a.w-58,'X',!!b,()=>A.closeBrowser());
+    I('nk',a.w-214,'Keyboard',!!b,()=>A.kb('Escrever na página','',v=>v&&b.text(v,false)));const sv=b&&S.web.some(w=>w.url===b.url);I('ns',a.w-162,'Star',!!b,()=>{if(sv)S.web=S.web.filter(w=>w.url!==b.url);else S.web.push({url:b.url,name:(b.title||host(b.url)).slice(0,28)});save();A.redraw();},sv);I('nc',a.w-110,'Film',!!b&&!win.side,()=>A.toggleCinema(),A.cinema&&!win.side);I('nx',a.w-58,'X',!!b,()=>A.closeBrowser(win));
     if(b){live(u,A,r,b);busy(u,r,b.error||'Abrindo…',!!b.error);return;}
     if(!bridge.native){onlyApk(u,30,r.y+24,a.w-60,r.h-48,'Globe','O navegador interno funciona no APK','Aqui a página já está dentro de um navegador, que não deixa abrir outros sites por dentro da cena 3D. No APK ele roda neste painel.');return;}
-    const x=40,w=a.w-80;u.scroll('nv',x-6,r.y,w+16,r.h,150+Math.ceil(SITES.length/3)*110+90+Math.max(1,Math.ceil(S.web.length/3))*110,()=>{let y=r.y+44;head(u,'Sites para começar',x,y);y+=28;let g=grid(SITES.length,3,x,y,w-4,96,14);SITES.forEach((q,i)=>webTile(u,{name:q[0],url:q[2]},...g(i),()=>A.web(q[2])));y+=Math.ceil(SITES.length/3)*110+30;head(u,'Seus sites',x,y);y+=28;if(!S.web.length)u.text('Toque na estrela com um site aberto para guardar aqui.',x,y+24,{size:18,color:C.sub});g=grid(S.web.length,3,x,y,w-4,96,14);S.web.forEach((q,i)=>webTile(u,q,...g(i),()=>A.web(q.url),()=>{S.web=S.web.filter(z=>z!==q);save();A.redraw();}));});}};
+    const x=40,w=a.w-80;u.scroll('nv',x-6,r.y,w+16,r.h,150+Math.ceil(SITES.length/3)*110+90+Math.max(1,Math.ceil(S.web.length/3))*110,()=>{let y=r.y+44;head(u,'Sites para começar',x,y);y+=28;let g=grid(SITES.length,3,x,y,w-4,96,14);SITES.forEach((q,i)=>webTile(u,{name:q[0],url:q[2]},...g(i),()=>A.web(q[2],win)));y+=Math.ceil(SITES.length/3)*110+30;head(u,'Seus sites',x,y);y+=28;if(!S.web.length)u.text('Toque na estrela com um site aberto para guardar aqui.',x,y+24,{size:18,color:C.sub});g=grid(S.web.length,3,x,y,w-4,96,14);S.web.forEach((q,i)=>webTile(u,q,...g(i),()=>A.web(q.url,win),()=>{S.web=S.web.filter(z=>z!==q);save();A.redraw();}));});}};
 
 const tall=j=>j&&j.h>j.w;
-export const jogar={title:'Em uso',icon:'Gamepad2',size:A=>tall(A.job)?[640,50+1102+46,.98]:[1360,50+765+46,2.16],area:a=>({x:0,y:50,w:a.w,h:a.h-50}),
-  screen(A,a){return A.job&&!A.job.error?{rect:this.area(a),src:A.job}:null;},
-  draw(u,a,A){const j=A.job,r=this.area(a);u.rect(0,0,a.w,50,0,'#1f2124');u.text(j?j.info.name||j.info.label:'Nada aberto',24,26,{size:20,weight:650,max:a.w-330});
+export const jogar={title:'Em uso',icon:'Gamepad2',size:(A,win)=>tall(win.job)?[640,50+1102+46,.98]:[1360,50+765+46,2.16],area:a=>({x:0,y:50,w:a.w,h:a.h-50}),
+  screen(A,a,win){return win.job&&!win.job.error?{rect:this.area(a),src:win.job}:null;},
+  draw(u,a,A){const win=A.cur,j=win.job,r=this.area(a);u.rect(0,0,a.w,50,0,'#1f2124');u.text(j?j.info.name||j.info.label:'Nada aberto',24,26,{size:20,weight:650,max:a.w-330});
     if(!j){u.icon('Gamepad2',r.w/2,r.y+r.h/2-60,70,C.dim,1.5);u.text('Nenhum jogo ou app aberto',r.w/2,r.y+r.h/2+10,{size:24,weight:600,align:'center'});u.button('gl',r.w/2-130,r.y+r.h/2+50,260,58,{label:'Ver jogos',icon:'ShoppingBag',kind:'blue',click:()=>A.go('store','jogos')});return;}
-    let x=a.w-56;const B=(id,ic,f,sel)=>{u.button(id,x,4,48,42,{icon:ic,kind:sel?'blue':'ghost',click:f});x-=52;};B('jx','X',()=>A.closeJob());B('jc','Film',()=>A.toggleCinema(),A.cinema);if(j.kind==='app'){B('jr','Smartphone',()=>A.openApp(j.info,!tall(j)));B('jk','Keyboard',()=>A.kb('Escrever no app','',v=>v&&j.text(v,false)));B('jb','ChevronLeft',()=>j.key('back'));}else B('jn','RotateCcw',()=>j.start());
+    let x=a.w-56;const B=(id,ic,f,sel)=>{u.button(id,x,4,48,42,{icon:ic,kind:sel?'blue':'ghost',click:f});x-=52;};B('jx','X',()=>A.closeJob(win));if(!win.side)B('jc','Film',()=>A.toggleCinema(),A.cinema);if(j.kind==='app'){B('jr','Smartphone',()=>A.openApp(j.info,!tall(j),win));B('jk','Keyboard',()=>A.kb('Escrever no app','',v=>v&&j.text(v,false)));B('jb','ChevronLeft',()=>j.key('back'));}else B('jn','RotateCcw',()=>j.start());
     live(u,A,r,j);if(j.error||!j.ready)busy(u,r,j.error||'Abrindo…',!!j.error);}};
 
 const tm=s=>`${s/60|0}:${String(Math.floor(s%60)).padStart(2,'0')}`;

@@ -24,6 +24,7 @@ SP=$(adb shell pm path moe.shizuku.privileged.api | sed 's/package://;s/base.apk
 timeout 25 adb shell "${SP}lib/x86_64/libshizuku.so" < /dev/null; sleep 3; adb shell input keyevent 3
 adb logcat -c
 sleep 45
+timeout 25 adb shell "${SP}lib/x86_64/libshizuku.so" < /dev/null; sleep 3
 for k in 1 2 3; do adb shell am start -n com.vrhome.mobile/.MainActivity; sleep 25; PID=$(adb shell pidof com.vrhome.mobile | tr -d '\r'); [ -n "$PID" ] && break; done
 adb forward tcp:9222 localabstract:webview_devtools_remote_$PID
 EMU=$(pgrep -f 'qemu-system' | head -1); timeout 600 node teste/roteiro.mjs & N=$!; while kill -0 $N 2>/dev/null; do kill -0 $EMU 2>/dev/null || { echo EMULADOR CAIU; kill $N; touch /tmp/caiu; }; sleep 2; done

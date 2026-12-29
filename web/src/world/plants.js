@@ -55,8 +55,9 @@ export function bush(seed,kind,scale){
     else blade(B,V(Math.cos(y)*.06,.05,Math.sin(y)*.06),y,lerp(1.45,.75,k),scale*(.9+R()*.5),.17*scale,1.35,R,cD,cE);}
   return B.geo();
 }
-export function leafMaterial(uTime){
+export function leafMaterial(uTime,still){
   const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:'#3a3a08',emissiveIntensity:.22});
+  if(still)return m; // sem vento no modo Leve
   m.onBeforeCompile=s=>{s.uniforms.uTime=uTime;
     s.vertexShader='attribute float sway;uniform float uTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     float ph=uTime*1.3+position.x*.7+position.z*.9;transformed.x+=sin(ph)*sway*.07;transformed.y+=sin(ph*1.7+1.)*sway*.05;transformed.z+=cos(ph*.8)*sway*.06;`);};

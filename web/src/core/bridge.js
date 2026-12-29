@@ -15,7 +15,7 @@ export const bridge={
   appInfo:p=>N?.appInfo(p), uninstall:p=>N?.uninstall(p),
   openUrl(u){N?N.openUrl(u):openWeb(u);},
   // telas virtuais que aparecem nos painéis
-  screenOpen:(k,t,w,h)=>N?.screenOpen(k,t,w,h)||null, screenClose:i=>N?.screenClose(i), screenPause:(i,p)=>N?.screenPause(i,p), screenKeyframe:i=>N?.screenKeyframe(i),
+  screenOpen:(k,t,w,h,f)=>N?.screenOpen(k,t,w,h,f)||null, screenClose:i=>N?.screenClose(i), screenPause:(i,p)=>N?.screenPause(i,p), screenKeyframe:i=>N?.screenKeyframe(i),
   screenTouch:(i,a,x,y)=>N?.screenTouch(i,a,x,y), screenScroll:(i,x,y,d)=>N?.screenScroll(i,x,y,d), screenNav:(i,c,a)=>N?.screenNav(i,c,a), screenText:(i,t,e)=>N?.screenText(i,t,e), screenKey:(i,k)=>N?.screenKey(i,k),
   shizuku:()=>N?N.shizuku():'web', shizukuAsk:()=>N?.shizukuAsk(),
   battery(){if(N)return J(()=>N.battery(),null);return bat?{level:Math.round(bat.level*100),charging:bat.charging}:null;},

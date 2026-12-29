@@ -52,7 +52,7 @@ class ScreenHost {
     final String id = "t" + SEQ.incrementAndGet() + "-" + Long.toHexString(System.nanoTime());
     private final MainActivity a;
     private final boolean web;
-    private final int w, h, dpi;
+    private final int w, h, dpi, fps;
     private final LinkedBlockingQueue<byte[]> queue = new LinkedBlockingQueue<>();
     private final HandlerThread thread = new HandlerThread("tela");
     private MediaCodec enc;
@@ -67,13 +67,14 @@ class ScreenHost {
     private boolean moved;
     private volatile boolean asked;
 
-    private ScreenHost(MainActivity a, boolean web, int w, int h) {
-        this.a = a; this.web = web; this.w = w; this.h = h;
-        dpi = web ? 300 : 320;
+    private ScreenHost(MainActivity a, boolean web, int w, int h, int fps) {
+        this.a = a; this.web = web; this.w = w; this.h = h; this.fps = fps;
+        // mesmo tamanho de letra em qualquer resolução
+        dpi = web ? w * 300 / 1536 : Math.min(w, h) * 320 / 864;
     }
 
-    static String open(MainActivity a, String kind, String target, int w, int h) {
-        ScreenHost s = new ScreenHost(a, kind.equals("web"), w, h);
+    static String open(MainActivity a, String kind, String target, int w, int h, int fps) {
+        ScreenHost s = new ScreenHost(a, kind.equals("web"), w, h, fps);
         try { s.encoder(); } catch (Exception e) { s.close(); return ""; }
         ALL.put(s.id, s);
         if (s.web) a.runOnUiThread(() -> s.openWeb(target)); else new Thread(() -> s.openApp(target)).start();
@@ -86,10 +87,11 @@ class ScreenHost {
         thread.start();
         MediaFormat f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
         f.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-        f.setInteger(MediaFormat.KEY_BIT_RATE, 16_000_000);
-        f.setInteger(MediaFormat.KEY_FRAME_RATE, 60);
+        f.setInteger(MediaFormat.KEY_BIT_RATE, (int) (w * (long) h * (fps > 30 ? 12 : 8)));
+        f.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
         f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 10);
         f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000);
+        f.setFloat("max-fps-to-encoder", fps);
         if (Build.VERSION.SDK_INT >= 29) f.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0);
         enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
         enc.setCallback(new MediaCodec.Callback() {
@@ -314,7 +316,11 @@ class ScreenHost {
     }
     void key(String k) { if (k.equals("back")) { if (web) nav("back", ""); else shell(s -> s.key(shellDisplay, KeyEvent.KEYCODE_BACK)); } }
     void pause(boolean p) {
-        if (!web) return;
+        if (!web) {
+            // o app continua aberto (a música não para), só deixa de gastar com a imagem
+            try { Bundle b = new Bundle(); b.putInt(MediaCodec.PARAMETER_KEY_SUSPEND, p ? 1 : 0); if (enc != null) enc.setParameters(b); if (!p) keyframe(); } catch (IllegalStateException ignored) { }
+            return;
+        }
         a.runOnUiThread(() -> { if (page == null || page.v == null || vd == null) return; if (p) { page.v.onPause(); vd.setSurface(null); } else { vd.setSurface(surface); page.v.onResume(); keyframe(); } });
     }
 
