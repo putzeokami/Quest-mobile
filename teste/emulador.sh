@@ -10,6 +10,7 @@ C=$(find $ANDROID_AVD_HOME -path '*t.avd/config.ini' | head -1); printf 'hw.lcd.
 emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 > /tmp/emu.txt 2>&1 &
 sleep 20; cp /tmp/emu.txt out/emulador.txt; ls -la /dev/kvm; free -g | head -2; df -h / | tail -1; cat "$C"
 timeout 200 adb wait-for-device || { cp /tmp/emu.txt out/emulador.txt; exit 1; }; timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put global window_animation_scale 0; adb shell input keyevent 82
 timeout 120 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb shell dumpsys package com.google.android.webview | grep versionName | head -1
@@ -26,3 +27,4 @@ adb shell am start -n com.vrhome.mobile/.MainActivity; sleep 25
 PID=$(adb shell pidof com.vrhome.mobile | tr -d '\r'); adb forward tcp:9222 localabstract:webview_devtools_remote_$PID
 timeout 780 node teste/roteiro.mjs
 timeout 30 adb logcat -d | grep -iE "QuestMobile|AndroidRuntime|FATAL|chromium.*(ERROR|console)|vrhome|MediaCodec.*rror" | tail -120 > out/logcat.txt
+timeout 30 adb logcat -d | grep -iE "gl_|gles|gpu|context|lowmemory|lmkd|SharedImage|Skia" | tail -150 > out/gpu.txt
