@@ -26,7 +26,7 @@ export const navegador={title:'Navegador',icon:'Globe',area:a=>({x:0,y:TB,w:a.w,
 
 const tall=j=>j&&j.h>j.w;
 // a janela acompanha o formato da tela do app
-const fitApp=j=>{const a=j?j.w/j.h:16/9;return a<1?[640,50+Math.round(640/a)+46,.98]:a<1.6?[1080,50+Math.round(1080/a)+46,1.72]:[1360,50+Math.round(1360/a)+46,2.16];};
+const fitApp=j=>{const a=j?j.w/j.h:16/9;return a<1?[640,50+Math.round(640/a)+46,.84]:a<1.6?[1080,50+Math.round(1080/a)+46,1.72]:[1360,50+Math.round(1360/a)+46,2.16];};
 export const jogar={title:'Em uso',icon:'Gamepad2',size:(A,win)=>fitApp(win.job),area:a=>({x:0,y:50,w:a.w,h:a.h-50}),
   screen(A,a,win){return win.job&&!win.job.error?{rect:this.area(a),src:win.job}:null;},
   draw(u,a,A){const win=A.cur,j=win.job,r=this.area(a);u.rect(0,0,a.w,50,0,'#1f2124');u.text(j?j.info.name||j.info.label:'Nada aberto',24,26,{size:20,weight:650,max:a.w-24-(j?tall(j)?430:630:30)});
