@@ -1,0 +1,475 @@
++ PS4='+ $(date +%T) '
++ 17:32:42 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
++ 17:32:42 sudo tee /etc/udev/rules.d/99-kvm.rules
+KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"
++ 17:32:42 sudo udevadm control --reload-rules
++ 17:32:42 sudo udevadm trigger --name-match=kvm
++ 17:32:42 export PATH=/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.9/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ 17:32:42 PATH=/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.9/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ 17:32:42 export ANDROID_AVD_HOME=/home/runner/avds
++ 17:32:42 ANDROID_AVD_HOME=/home/runner/avds
++ 17:32:42 mkdir -p /home/runner/avds
++ 17:32:42 IMG='system-images;android-34;google_apis;x86_64'
++ 17:32:42 yes
++ 17:32:42 timeout 300 sdkmanager --install emulator platform-tools 'system-images;android-34;google_apis;x86_64'
+yes: standard output: Broken pipe
++ 17:33:13 echo no
++ 17:33:13 avdmanager create avd -n t -k 'system-images;android-34;google_apis;x86_64' --force -d pixel_6
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
+++ 17:33:14 head -1
+++ 17:33:14 find /home/runner/avds -path '*t.avd/config.ini'
++ 17:33:14 C=/home/runner/avds/t.avd/config.ini
++ 17:33:14 printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\nhw.ramSize=6144\nhw.cpu.ncore=4\n'
++ 17:33:14 sleep 20
++ 17:33:14 emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect -memory 6144 -cores 4
++ 17:33:34 cp /tmp/emu.txt out/emulador.txt
++ 17:33:34 ls -la /dev/kvm
+crw-rw-rw- 1 root kvm 10, 232 Dec 29 17:33 /dev/kvm
++ 17:33:34 free -g
++ 17:33:34 head -2
+               total        used        free      shared  buff/cache   available
+Mem:              15           3           4           0           8          11
++ 17:33:34 df -h /
++ 17:33:34 tail -1
+/dev/root       145G   65G   80G  45% /
++ 17:33:34 cat /home/runner/avds/t.avd/config.ini
+PlayStore.enabled=no
+abi.type=x86_64
+avd.id=<build>
+avd.ini.encoding=UTF-8
+avd.name=<build>
+disk.cachePartition=yes
+disk.cachePartition.size=66MB
+disk.dataPartition.path=<temp>
+disk.dataPartition.size=6G
+disk.systemPartition.size=0
+disk.vendorPartition.size=0
+environment.height=0
+environment.width=0
+fastboot.forceChosenSnapshotBoot=no
+fastboot.forceColdBoot=no
+fastboot.forceFastBoot=yes
+firstboot.bootFromDownloadableSnapshot=yes
+firstboot.bootFromLocalSnapshot=yes
+firstboot.saveToLocalSnapshot=yes
+hw.accelerometer=yes
+hw.accelerometer_uncalibrated=yes
+hw.arc=false
+hw.audioInput=yes
+hw.audioOutput=yes
+hw.battery=yes
+hw.camera.back=emulated
+hw.camera.back.orientation=90
+hw.camera.front=none
+hw.camera.front.orientation=90
+hw.cpu.arch=x86_64
+hw.cpu.ncore=2
+hw.dPad=no
+hw.device.hash2=MD5:2016577e1656e8e7c2adb0fac972beea
+hw.device.manufacturer=Google
+hw.device.name=pixel_6
+hw.display1.density=0
+hw.display1.flag=0
+hw.display1.height=0
+hw.display1.width=0
+hw.display1.xOffset=-1
+hw.display1.yOffset=-1
+hw.display2.density=0
+hw.display2.flag=0
+hw.display2.height=0
+hw.display2.width=0
+hw.display2.xOffset=-1
+hw.display2.yOffset=-1
+hw.display3.density=0
+hw.display3.flag=0
+hw.display3.height=0
+hw.display3.width=0
+hw.display3.xOffset=-1
+hw.display3.yOffset=-1
+hw.displayRegion.0.1.height=0
+hw.displayRegion.0.1.width=0
+hw.displayRegion.0.1.xOffset=-1
+hw.displayRegion.0.1.yOffset=-1
+hw.displayRegion.0.2.height=0
+hw.displayRegion.0.2.width=0
+hw.displayRegion.0.2.xOffset=-1
+hw.displayRegion.0.2.yOffset=-1
+hw.displayRegion.0.3.height=0
+hw.displayRegion.0.3.width=0
+hw.displayRegion.0.3.xOffset=-1
+hw.displayRegion.0.3.yOffset=-1
+hw.displayless=false
+hw.gltransport=pipe
+hw.gltransport.asg.dataRingSize=32768
+hw.gltransport.asg.writeBufferSize=1048576
+hw.gltransport.asg.writeStepSize=4096
+hw.gltransport.drawFlushInterval=800
+hw.gps=yes
+hw.gpu.enabled=no
+hw.gpu.mode=auto
+hw.gsmModem=yes
+hw.gyroscope=yes
+hw.hotplug_multi_display=no
+hw.initialOrientation=portrait
+hw.keyboard=no
+hw.keyboard.charmap=qwerty2
+hw.keyboard.lid=yes
+hw.lcd.backlight=yes
+hw.lcd.circular=false
+hw.lcd.density=420
+hw.lcd.depth=32
+hw.lcd.height=2400
+hw.lcd.transparent=false
+hw.lcd.vsync=60
+hw.lcd.width=1080
+hw.mainKeys=no
+hw.multi_display_window=no
+hw.ramSize=2G
+hw.rotaryInput=no
+hw.screen=multi-touch
+hw.sdCard=yes
+hw.sensor.hinge=no
+hw.sensor.hinge.count=0
+hw.sensor.hinge.fold_to_displayRegion.0.1_at_posture=1
+hw.sensor.hinge.resizable.config=1
+hw.sensor.hinge.sub_type=0
+hw.sensor.hinge.type=0
+hw.sensor.roll=no
+hw.sensor.roll.count=0
+hw.sensor.roll.resize_to_displayRegion.0.1_at_posture=6
+hw.sensor.roll.resize_to_displayRegion.0.2_at_posture=6
+hw.sensor.roll.resize_to_displayRegion.0.3_at_posture=6
+hw.sensors.gyroscope_uncalibrated=yes
+hw.sensors.heading=no
+hw.sensors.heart_rate=no
+hw.sensors.humidity=yes
+hw.sensors.light=yes
+hw.sensors.magnetic_field=yes
+hw.sensors.magnetic_field_uncalibrated=yes
+hw.sensors.orientation=yes
+hw.sensors.pressure=yes
+hw.sensors.proximity=yes
+hw.sensors.rgbclight=no
+hw.sensors.temperature=yes
+hw.sensors.wrist_tilt=no
+hw.touchpad0=no
+hw.touchpad0.height=400
+hw.touchpad0.width=600
+hw.trackBall=no
+hw.useext4=yes
+image.sysdir.1=system-images/android-34/google_apis/x86_64/
+kernel.newDeviceNaming=autodetect
+kernel.supportsYaffs2=autodetect
+runtime.network.latency=none
+runtime.network.speed=full
+sdcard.size=512 MB
+showDeviceFrame=yes
+tag.display=Google APIs
+tag.displaynames=Google APIs
+tag.id=google_apis
+tag.ids=google_apis
+target=android-34
+test.delayAdbTillBootComplete=0
+test.monitorAdb=0
+test.quitAfterBootTimeOut=-1
+userdata.useQcow2=no
+vm.heapSize=228M
+hw.lcd.width=720
+hw.lcd.height=1600
+hw.lcd.density=280
+hw.ramSize=6144
+hw.cpu.ncore=4
++ 17:33:34 timeout 200 adb wait-for-device
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
++ 17:33:35 timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
++ 17:33:53 adb shell settings put secure immersive_mode_confirmations confirmed
++ 17:33:53 adb shell settings put global window_animation_scale 0
++ 17:33:53 adb shell input keyevent 82
++ 17:33:53 timeout 120 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
++ 17:33:58 timeout 120 adb install -r teste/toque/build/outputs/apk/debug/toque-debug.apk
+Performing Streamed Install
+Success
++ 17:34:00 grep versionName
++ 17:34:00 head -1
++ 17:34:00 adb shell dumpsys package com.google.android.webview
+    versionName=113.0.5672.136
+++ 17:34:00 grep apk
+++ 17:34:00 cut '-d"' -f4
+++ 17:34:00 head -1
+++ 17:34:00 grep browser_download_url
+++ 17:34:00 curl -s https://api.github.com/repos/RikkaApps/Shizuku/releases/latest
++ 17:34:01 URL=https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk
++ 17:34:01 curl -sL -o /tmp/s.apk https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk
++ 17:34:01 timeout 90 adb install /tmp/s.apk
+Performing Streamed Install
+Success
+++ 17:34:04 adb shell pm path moe.shizuku.privileged.api
+++ 17:34:04 sed 's/package://;s/base.apk//'
+++ 17:34:04 tr -d '\r'
++ 17:34:05 SP=/data/app/~~MdMuW2_vFoLoqs248OoKxA==/moe.shizuku.privileged.api-VsW6OOrBWpeDGHifaGZpAg==/
++ 17:34:05 adb shell monkey -p moe.shizuku.privileged.api 1
+  bash arg: -p
+  bash arg: moe.shizuku.privileged.api
+  bash arg: 1
+args: [-p, moe.shizuku.privileged.api, 1]
+ arg: "-p"
+ arg: "moe.shizuku.privileged.api"
+ arg: "1"
+data="moe.shizuku.privileged.api"
+Events injected: 1
+## Network stats: elapsed time=208ms (0ms mobile, 0ms wifi, 208ms not connected)
++ 17:34:06 sleep 6
++ 17:34:12 timeout 25 adb shell /data/app/~~MdMuW2_vFoLoqs248OoKxA==/moe.shizuku.privileged.api-VsW6OOrBWpeDGHifaGZpAg==/lib/x86_64/libshizuku.so
+info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~MdMuW2_vFoLoqs248OoKxA==/moe.shizuku.privileged.api-VsW6OOrBWpeDGHifaGZpAg==/base.apk
+info: starting server...
+info: shizuku_server pid is 3761
+info: shizuku_starter exit with 0
++ 17:34:12 sleep 3
++ 17:34:15 adb shell input keyevent 3
++ 17:34:16 adb logcat -c
++ 17:34:16 sleep 45
++ 17:35:01 timeout 25 adb shell /data/app/~~MdMuW2_vFoLoqs248OoKxA==/moe.shizuku.privileged.api-VsW6OOrBWpeDGHifaGZpAg==/lib/x86_64/libshizuku.so
+info: starter begin
+info: killing old process...
+info: killed 3761 (shizuku_server)
+info: apk path is /data/app/~~MdMuW2_vFoLoqs248OoKxA==/moe.shizuku.privileged.api-VsW6OOrBWpeDGHifaGZpAg==/base.apk
+info: starting server...
+info: shizuku_server pid is 5451
+info: shizuku_starter exit with 0
++ 17:35:01 sleep 3
++ 17:35:04 for k in 1 2 3
++ 17:35:04 adb shell am start -n com.vrhome.mobile/.MainActivity
+Starting: Intent { cmp=com.vrhome.mobile/.MainActivity }
++ 17:35:04 sleep 25
+++ 17:35:29 adb shell pidof com.vrhome.mobile
+++ 17:35:29 tr -d '\r'
++ 17:35:29 PID=3852
++ 17:35:29 '[' -n 3852 ']'
++ 17:35:29 break
++ 17:35:29 adb forward tcp:9222 localabstract:webview_devtools_remote_3852
+9222
+++ 17:35:29 head -1
+++ 17:35:29 pgrep -f qemu-system
++ 17:35:29 EMU=3043
++ 17:35:29 N=3546
++ 17:35:29 timeout 600 node teste/roteiro.mjs
++ 17:35:29 kill -0 3546
++ 17:35:29 kill -0 3043
++ 17:35:29 sleep 2
++ 17:35:31 kill -0 3546
++ 17:35:31 kill -0 3043
++ 17:35:31 sleep 2
+[ 'https://vrhome.local/index.html' ]
++ 17:35:33 kill -0 3546
++ 17:35:33 kill -0 3043
++ 17:35:33 sleep 2
++ 17:35:35 kill -0 3546
++ 17:35:35 kill -0 3043
++ 17:35:35 sleep 2
++ 17:35:37 kill -0 3546
++ 17:35:37 kill -0 3043
++ 17:35:37 sleep 2
++ 17:35:39 kill -0 3546
++ 17:35:39 kill -0 3043
++ 17:35:39 sleep 2
++ 17:35:41 kill -0 3546
++ 17:35:41 kill -0 3043
++ 17:35:41 sleep 2
++ 17:35:43 kill -0 3546
++ 17:35:43 kill -0 3043
++ 17:35:44 sleep 2
++ 17:35:46 kill -0 3546
++ 17:35:46 kill -0 3043
++ 17:35:46 sleep 2
++ 17:35:48 kill -0 3546
++ 17:35:48 kill -0 3043
++ 17:35:48 sleep 2
++ 17:35:50 kill -0 3546
++ 17:35:50 kill -0 3043
++ 17:35:50 sleep 2
++ 17:35:52 kill -0 3546
++ 17:35:52 kill -0 3043
++ 17:35:52 sleep 2
++ 17:35:54 kill -0 3546
++ 17:35:54 kill -0 3043
++ 17:35:54 sleep 2
++ 17:35:56 kill -0 3546
++ 17:35:56 kill -0 3043
++ 17:35:56 sleep 2
+login true
+Mozilla/5.0 (Linux; Android 14; sdk_gphone64_x86_64 Build/UE1A.230829.050; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/113.0.5672.136 Mobile Safari/537.36 1.75 915x412 VD:function
++ 17:35:58 kill -0 3546
++ 17:35:58 kill -0 3043
++ 17:35:58 sleep 2
++ 17:36:00 kill -0 3546
++ 17:36:00 kill -0 3043
++ 17:36:00 sleep 2
++ 17:36:02 kill -0 3546
++ 17:36:02 kill -0 3043
++ 17:36:02 sleep 2
++ 17:36:04 kill -0 3546
++ 17:36:04 kill -0 3043
++ 17:36:04 sleep 2
++ 17:36:06 kill -0 3546
++ 17:36:06 kill -0 3043
++ 17:36:06 sleep 2
++ 17:36:08 kill -0 3546
++ 17:36:08 kill -0 3043
++ 17:36:08 sleep 2
++ 17:36:10 kill -0 3546
++ 17:36:10 kill -0 3043
++ 17:36:10 sleep 2
++ 17:36:12 kill -0 3546
++ 17:36:12 kill -0 3043
++ 17:36:12 sleep 2
++ 17:36:14 kill -0 3546
++ 17:36:14 kill -0 3043
++ 17:36:14 sleep 2
++ 17:36:16 kill -0 3546
++ 17:36:16 kill -0 3043
++ 17:36:16 sleep 2
++ 17:36:18 kill -0 3546
++ 17:36:18 kill -0 3043
++ 17:36:18 sleep 2
++ 17:36:20 kill -0 3546
++ 17:36:20 kill -0 3043
++ 17:36:20 sleep 2
++ 17:36:22 kill -0 3546
++ 17:36:22 kill -0 3043
++ 17:36:22 sleep 2
++ 17:36:24 kill -0 3546
++ 17:36:24 kill -0 3043
++ 17:36:24 sleep 2
++ 17:36:26 kill -0 3546
++ 17:36:26 kill -0 3043
++ 17:36:26 sleep 2
++ 17:36:28 kill -0 3546
++ 17:36:28 kill -0 3043
++ 17:36:28 sleep 2
++ 17:36:30 kill -0 3546
++ 17:36:30 kill -0 3043
++ 17:36:30 sleep 2
++ 17:36:32 kill -0 3546
++ 17:36:32 kill -0 3043
++ 17:36:32 sleep 2
++ 17:36:34 kill -0 3546
++ 17:36:34 kill -0 3043
++ 17:36:34 sleep 2
++ 17:36:36 kill -0 3546
++ 17:36:36 kill -0 3043
++ 17:36:36 sleep 2
+home true
++ 17:36:39 kill -0 3546
++ 17:36:39 kill -0 3043
++ 17:36:39 sleep 2
++ 17:36:41 kill -0 3546
++ 17:36:41 kill -0 3043
++ 17:36:41 sleep 2
++ 17:36:43 kill -0 3546
++ 17:36:43 kill -0 3043
++ 17:36:43 sleep 2
++ 17:36:45 kill -0 3546
++ 17:36:45 kill -0 3043
++ 17:36:45 sleep 2
++ 17:36:47 kill -0 3546
++ 17:36:47 kill -0 3043
++ 17:36:47 sleep 2
++ 17:36:49 kill -0 3546
++ 17:36:49 kill -0 3043
++ 17:36:49 sleep 2
+{"gpu":"Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan","w":1555,"h":700,"ws":35,"fps":4,"tris":169,"sensor":"disponível, desligado"} apps:r shizuku:ask
+shizuku ask
++ 17:36:51 kill -0 3546
++ 17:36:51 kill -0 3043
++ 17:36:51 sleep 2
++ 17:36:53 kill -0 3546
++ 17:36:53 kill -0 3043
++ 17:36:53 sleep 2
++ 17:36:55 kill -0 3546
++ 17:36:55 kill -0 3043
++ 17:36:55 sleep 2
++ 17:36:57 kill -0 3546
++ 17:36:57 kill -0 3043
++ 17:36:57 sleep 2
++ 17:36:59 kill -0 3546
++ 17:36:59 kill -0 3043
++ 17:36:59 sleep 2
+ERROR: null root node returned by UiTestAutomationBridge.
+adb: error: failed to stat remote object '/sdcard/u.xml': No such file or directory
+cat: /tmp/u.xml: No such file or directory
++ 17:37:01 kill -0 3546
++ 17:37:01 kill -0 3043
++ 17:37:01 sleep 2
+shizuku ask
++ 17:37:03 kill -0 3546
++ 17:37:03 kill -0 3043
++ 17:37:03 sleep 2
++ 17:37:05 kill -0 3546
++ 17:37:05 kill -0 3043
++ 17:37:05 sleep 2
++ 17:37:07 kill -0 3546
++ 17:37:07 kill -0 3043
++ 17:37:07 sleep 2
++ 17:37:09 kill -0 3546
++ 17:37:09 kill -0 3043
++ 17:37:09 sleep 2
++ 17:37:11 kill -0 3546
++ 17:37:11 kill -0 3043
++ 17:37:11 sleep 2
++ 17:37:13 kill -0 3546
++ 17:37:13 kill -0 3043
++ 17:37:13 sleep 2
++ 17:37:15 kill -0 3546
++ 17:37:15 kill -0 3043
++ 17:37:15 sleep 2
++ 17:37:17 kill -0 3546
++ 17:37:17 kill -0 3043
++ 17:37:17 sleep 2
+painel {"main":{"app":"com.vrhome.toque","err":"O Shizuku não respondeu. Abra o Shizuku e toque em Iniciar.","ready":false,"ctl":true,"t":"1600x720"},"full":false,"inside":false,"fps":60}
+-- abriu 
+   
++ 17:37:19 kill -0 3546
++ 17:37:19 kill -0 3043
++ 17:37:19 sleep 2
++ 17:37:21 kill -0 3546
++ 17:37:21 kill -0 3043
++ 17:37:21 sleep 2
++ 17:37:23 kill -0 3546
++ 17:37:23 kill -0 3043
++ 17:37:23 sleep 2
+-- painel: andar + A 
+   
++ 17:37:25 kill -0 3546
++ 17:37:25 kill -0 3043
++ 17:37:25 sleep 2
++ 17:37:27 kill -0 3546
++ 17:37:27 kill -0 3043
++ 17:37:27 sleep 2
++ 17:37:29 kill -0 3546
++ 17:37:29 kill -0 3043
++ 17:37:29 sleep 2
+cheia {"main":{"app":"com.vrhome.toque","err":"O Shizuku não respondeu. Abra o Shizuku e toque em Iniciar.","ready":false,"ctl":true,"t":"1600x720"},"full":false,"inside":false,"fps":33}
+-- entrou na tela cheia 
+   
+<anonymous_script>:1
+EXC {"exceptionId":1,"text":"Uncaught (in promise) TypeError: Cannot read properties of null (reading 'getBoundingClientRect')","lineNumber":1,"columnNumber":56,"scriptId":"20","stackTrace":{"callFrames":[{"functionName":"","scriptId":"20","url":"","lineNumber":0,"columnNumber":55},{"functionName":"","s
+^
+
+SyntaxError: Unexpected token 'E', "EXC {"exce"... is not valid JSON
+    at JSON.parse (<anonymous>)
+    at c (file:///home/runner/work/Quest-mobile/Quest-mobile/teste/roteiro.mjs:19:23)
+    at async file:///home/runner/work/Quest-mobile/Quest-mobile/teste/roteiro.mjs:24:3
+
+Node.js v24.24.0
++ 17:37:31 kill -0 3546
++ 17:37:31 timeout 30 adb logcat -d
++ 17:37:31 tail -260
++ 17:37:31 grep -iE 'QuestMobile|TOQUE|AndroidRuntime|FATAL|chromium.*(ERROR|console)|vrhome|MediaCodec.*rror'
++ 17:37:31 timeout 30 adb logcat -d
++ 17:37:31 grep -iE 'gl_|gles|gpu|context|lowmemory|lmkd|SharedImage|Skia'
++ 17:37:31 tail -150
