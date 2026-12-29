@@ -63,6 +63,9 @@ class ScreenHost {
     private Page page;
     private volatile int shellDisplay = -1;
     private long down;
+    private float dx, dy;
+    private boolean moved;
+    private volatile boolean asked;
 
     private ScreenHost(MainActivity a, boolean web, int w, int h) {
         this.a = a; this.web = web; this.w = w; this.h = h;
@@ -250,21 +253,26 @@ class ScreenHost {
 
     // ---------- comandos vindos da cena ----------
     void touch(int action, float x, float y) {
-        if (action == MotionEvent.ACTION_DOWN) down = SystemClock.uptimeMillis();
+        final long t0 = SystemClock.uptimeMillis();
+        if (action == MotionEvent.ACTION_DOWN) { down = t0; dx = x; dy = y; moved = false; }
+        if (Math.hypot(x - dx, y - dy) > 28) moved = true;
         final long t = down;
+        final boolean tap = action == MotionEvent.ACTION_UP && !moved && t0 - t < 700;
         if (web) a.runOnUiThread(() -> {
             if (page == null || page.v == null) return;
-            MotionEvent e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), action, x, y, 0);
+            MotionEvent e = MotionEvent.obtain(t, t0, action, x, y, 0);
             e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
             View r = page.getWindow().getDecorView();
             r.dispatchTouchEvent(e);
             e.recycle();
-            if (action == MotionEvent.ACTION_UP && SystemClock.uptimeMillis() - t < 500) r.postDelayed(() -> { if (page != null && page.full == null) page.v.evaluateJavascript(FOCUS, this::focus); }, 260);
+            // depois de um toque, vê se um campo de texto ficou ativo para abrir o teclado da cena
+            if (tap) { asked = false; for (int d : new int[]{250, 800}) r.postDelayed(() -> { if (page != null && page.full == null && !asked) page.v.evaluateJavascript(FOCUS, this::focus); }, d); }
         });
         else shell(s -> s.touch(shellDisplay, t, action, x, y));
     }
     private void focus(String j) {
-        if (j == null || j.equals("null")) return;
+        if (j == null || j.equals("null") || asked) return;
+        asked = true;
         try { JSONObject o = new JSONObject(j); event("input", "pass", o.optBoolean("pass"), "value", o.optString("value"), "label", o.optString("label"), "enter", o.optBoolean("enter")); } catch (Exception ignored) { }
     }
     void scroll(float x, float y, float d) {
