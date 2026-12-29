@@ -39,7 +39,7 @@ final class Shell {
         if (now() != null) return service;
         if (!"ok".equals(state())) return null;
         wait = new CountDownLatch(1);
-        Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(new ComponentName(c.getPackageName(), ShellService.class.getName())).daemon(false).processNameSuffix("tela").debuggable(false).version(3);
+        Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(new ComponentName(c.getPackageName(), ShellService.class.getName())).daemon(false).processNameSuffix("tela").debuggable(false).version(4);
         Shizuku.bindUserService(args, CONN);
         wait.await(12, TimeUnit.SECONDS);
         return now();

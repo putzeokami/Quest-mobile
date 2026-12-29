@@ -6,6 +6,9 @@ import {Win,Bar,Toast,Dialog,Keyboard,PAGES} from './ui/shell.js';
 import {Stereo} from './vr/stereo.js';
 import {Pipe,toUI,UI_LAYER} from './vr/pipe.js';
 import {Remote} from './run/remote.js';
+import {Play,playTouch} from './run/play.js';
+import {Inside} from './vr/inside.js';
+import {mapperFor} from './run/mapper.js';
 import {Movie} from './run/video.js';
 import {GAMES} from './run/games/index.js';
 import {Input} from './core/input.js';
@@ -53,11 +56,11 @@ class App{
     media.changed=()=>this.redraw();apps.changed=()=>this.redraw();apps.refresh();this.pollNotifs();
     bridge.on('contact',p=>this.savePerson(p.name,p.tel));bridge.on('back',()=>this.back());bridge.on('resume',()=>{apps.refresh();this.pollNotifs(true);this.redraw();});bridge.on('shizuku',()=>{if(this.stage==='home'&&bridge.shizuku()==='ok'){this.toast('Shizuku liberado','Seus apps agora abrem no painel.','Check');const a=this.want;this.want=null;if(a)this.openApp(a);}this.redraw();});bridge.on('notif',()=>{this.pollNotifs();this.redraw();});
     onChange((k,v)=>this.changed(k,v));
-    this.input=new Input(this);this.t=0;this.stage='boot';this.place();
+    this.input=new Input(this);playTouch(this);this.t=0;this.stage='boot';this.place();
     // desenha os dois espaços uma vez, escondidos atrás da abertura, pra não engasgar depois
     prog(.96);await new Promise(r=>setTimeout(r));this.frame(.016);await new Promise(r=>setTimeout(r));this.world(false);this.frame(.016);prog(1);
   }
-  run(){let last=performance.now();this.fps=60;this.acc_={n:0,t:0};this.r.setAnimationLoop(n=>{if(n-last<14.2)return;/* telas de 90 e 120 Hz: 60 quadros bastam e esquentam menos */const dt=Math.min(.05,(n-last)/1000);this.meter(n-last);last=n;this.frame(dt);});
+  run(){let last=performance.now();this.fps=60;this.acc_={n:0,t:0};this.r.setAnimationLoop(n=>{if(n-last<14.2)return;/* telas de 90 e 120 Hz: 60 quadros bastam e esquentam menos */const dt=Math.min(.05,(n-last)/1000);if(this.full){last=n;this.full.update(dt);return;}this.meter(n-last);last=n;this.frame(dt);});
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&media.rec)this.record();});
     setInterval(()=>{const k=[new Date().getMinutes(),bridge.battery()?.level,bridge.online(),!!media.rec].join();if(k!==this._bk){this._bk=k;this.bar.dirty=true;}if(this.main.page==='rapido'&&this.main.vis&&(this._rk=!this._rk)||media.rec)this.main.dirty=true;},2000);}
   // ---------- conta local e entrada ----------
@@ -75,15 +78,15 @@ class App{
     if(S.gyro){const ok=await this.input.gyro(true);if(!ok)set('gyro',false);}
     if(!S.seen){S.seen=true;log('Bem-vindo ao Quest Mobile','Abra o Menu rápido para mudar ambiente, brilho e VR Box.','Sparkles');await W(900);if(this.stage==='home'&&this.main.page==='home'&&!this.dlg.vis&&!this.kbP.vis)this.dlg.ask(`Oi, ${S.name}!`,'É sua primeira vez aqui. Quer ver rapidinho como usar os controles?',[{label:'Agora não'},{label:'Ver como usar',kind:'blue',click:()=>this.go('ajuda')}]);}}
   recenterQuiet(){this.cam.rotation.set(this.pitch,this.yaw,0,'YXZ');this.cam.updateMatrixWorld();this.place();}
-  async logout(){if(this.stage!=='home')return;if(media.rec)await this.record();if(this.vr)await this.toggleVR();this.stage='leave';for(const w of this.wins){w.browser?.close();w.job?.close();w.browser=w.job=null;}this.leaveCinema();this.movie?.close();this.movie=null;this.input.gyro(false);ambient(false);const F=$('#fade');F.classList.add('slow','on');$('#hud').hidden=true;await new Promise(r=>setTimeout(r,1000));this.viewMedia(null);leaveAccount();this.acc=null;media.items=[];this.rising=false;this.showLogin();F.classList.remove('on');}
+  async logout(){if(this.stage!=='home')return;if(media.rec)await this.record();this.leaveFull();if(this.vr)await this.stopVR();this.stage='leave';for(const w of this.wins){w.browser?.close();w.job?.close();w.browser=w.job=null;}this.leaveCinema();this.movie?.close();this.movie=null;this.input.gyro(false);ambient(false);const F=$('#fade');F.classList.add('slow','on');$('#hud').hidden=true;await new Promise(r=>setTimeout(r,1000));this.viewMedia(null);leaveAccount();this.acc=null;media.items=[];this.rising=false;this.showLogin();F.classList.remove('on');}
   dropAccount(id){accounts.remove(id);media.wipe(id);}
   deleteAccount(){this.ask('Excluir esta conta?',`Apaga os ajustes, pessoas, sites e capturas de ${S.name} guardados no app. Não dá para desfazer.${bridge.native?' As cópias na galeria continuam.':''}`,'Excluir',async()=>{const id=this.acc.id;await this.logout();this.dropAccount(id);this.login.start();});}
   rename(){this.kb('Nome de usuário','',v=>{if(!v.trim())return;const p=accounts.problem(v,this.acc.id);if(p)return this.toast('Nome não aceito',p,'X');accounts.update(this.acc.id,{name:v.trim()});this.set('name',v.trim());},{value:S.name,max:20});}
   setAvatar(i){accounts.update(this.acc.id,{avatar:i});this.set('avatar',i);}
   changePass(){const go=()=>this.kb('Nova senha (vazio tira a senha)','',v=>{accounts.password(this.acc.id,v);this.toast(v?'Senha salva':'Conta sem senha',v?'Ela será pedida na próxima entrada.':'Você entra só tocando no avatar.','Lock');this.redraw();},{pass:true,max:32});
     if(this.acc.hash)this.kb('Senha atual','',v=>accounts.check(this.acc,v)?setTimeout(go,50):this.toast('Senha incorreta','A senha não foi alterada.','X'),{pass:true,max:32});else go();}
-  resize(){const w=innerWidth||1,h=innerHeight||1;this.r.setPixelRatio(this.dpr);this.r.setSize(w,h,false);this.cam.aspect=w/h;this.applyFov();}
-  applyFov(){const a=this.cam.aspect;let f=this.vr?84:58;if(!this.vr&&a<1.65)f=2*Math.atan(Math.tan(47*Math.PI/180)/Math.max(a,.55))*180/Math.PI;this.cam.fov=clamp(f/(this.vr?1:this.zoom),22,100);this.cam.updateProjectionMatrix();}
+  resize(){this.full?.resize();const w=innerWidth||1,h=innerHeight||1;this.r.setPixelRatio(this.dpr);this.r.setSize(w,h,false);this.cam.aspect=w/h;this.applyFov();}
+  applyFov(){const a=this.cam.aspect;let f=this.vr==='box'?84:this.vr?68:58;if(!this.vr&&a<1.65)f=2*Math.atan(Math.tan(47*Math.PI/180)/Math.max(a,.55))*180/Math.PI;this.cam.fov=clamp(f/(this.vr?1:this.zoom),22,100);this.cam.updateProjectionMatrix();}
   // ---------- posição dos painéis ----------
   place(){const y=this.headYaw();this.ui.position.set(this.player.x,0,this.player.z);this.ui.rotation.y=y;const d=S.dist;
     const at=(p,a,dist,h,t=0)=>{p.g.position.set(-Math.sin(a)*dist,h,-Math.cos(a)*dist);p.g.rotation.set(t,a,0,'YXZ');};
@@ -93,7 +96,7 @@ class App{
   // ---------- navegação ----------
   go(p,sec){this.main.show(true);if(!['navegador','jogar','videos'].includes(p))this.leaveCinema();if(!this.cinema)this.bar.show(true);this.main.go(p,sec||null);if(p==='meusapps'||p==='biblioteca')apps.refresh();this.redraw();sfx.open();}
   toggle(p){this.leaveCinema();if(this.main.vis&&this.main.page===p&&p!=='home'){this.main.show(false);sfx.back();this.redraw();}else this.go(p);}
-  home(){if(this.main.vis||this.bar.vis){this.hideAll();}else{this.main.show(true);this.bar.show(true);this.place();sfx.open();}this.redraw();}
+  home(){if(this.full)return this.leaveFull();if(this.inside)return this.leaveInside();if(this.main.vis||this.bar.vis){this.hideAll();}else{this.main.show(true);this.bar.show(true);this.place();sfx.open();}this.redraw();}
   hideAll(){this.leaveCinema();this.main.show(false);this.side.show(false);this.bar.show(false);this.dlg.show(false);this.kbP.show(false);sfx.back();if(!this.hinted){this.hinted=true;this.toast('Menus escondidos','Toque em Início para trazer de volta.','House');}}
   closeWin(w){if(w===this.side){w.job?.close();w.browser?.close();w.job=w.browser=null;}w.show(false);sfx.back();this.redraw();}
   // passa a janela para o lado (ou de volta). Se as duas têm algo aberto, trocam de lugar
@@ -102,30 +105,43 @@ class App{
     const back=k&&w[k]&&o.vis&&o.page===p;o.go(p,w.sec[p]);if(!k)Object.assign(o.state(p),w.state(p));o.show(true);o.fit();
     if(back)w.fit();else if(w===d){if(k&&w[k]){w[k].close();w[k]=null;}w.show(false);}else if(p!=='home')w.go('home');
     if(o===d&&!back)this.toast('Janela ao lado',`${PAGES[p].title==='Em uso'?(d.job?.info.label||d.job?.info.name||'O app'):PAGES[p].title} foi para a sua esquerda.`,'Pin');this.redraw();}
-  back(){if(this.stage==='login'){if(this.kbP.vis)this.kbP.show(false);else if(this.dlg.vis)this.dlg.show(false);else if(!this.login.back()&&bridge.native)bridge.exit();return;}if(this.stage!=='home')return;if(this.vr){this.toggleVR();return;}if(this.kbP.vis){this.kbP.show(false);return;}if(this.dlg.vis){this.dlg.show(false);return;}if(this.cinema){this.leaveCinema();return;}if(!this.main.vis){this.go(this.main.page);return;}if(this.main.back()){sfx.back();this.redraw();}else if(bridge.native)this.ask('Sair do Quest Mobile?','Volta para a tela inicial do celular.','Sair',()=>bridge.exit());}
+  back(){if(this.stage==='login'){if(this.kbP.vis)this.kbP.show(false);else if(this.dlg.vis)this.dlg.show(false);else if(!this.login.back()&&bridge.native)bridge.exit();return;}if(this.stage!=='home')return;if(this.full){this.full.edit?this.full.setEdit(false):this.leaveFull();return;}if(this.kbP.vis){this.kbP.show(false);return;}if(this.dlg.vis){this.dlg.show(false);return;}if(this.inside){this.leaveInside();return;}if(this.vr){this.stopVR();return;}if(this.cinema){this.leaveCinema();return;}if(!this.main.vis){this.go(this.main.page);return;}if(this.main.back()){sfx.back();this.redraw();}else if(bridge.native)this.ask('Sair do Quest Mobile?','Volta para a tela inicial do celular.','Sair',()=>bridge.exit());}
   redraw(){for(const p of this.panels||[])p.dirty=true;} redrawSoon(){setTimeout(()=>{this.pollNotifs(true);this.redraw();},250);}
   help(){this.go('ajuda');}
   // ---------- avisos e perguntas ----------
-  toast(t,x,ic){this.toastP.say(t,x,ic);sfx.note();}
+  toast(t,x,ic){if(this.full)return this.full.say([t,x].filter(Boolean).join('. '));if(this.inside)this.place();this.toastP.say(t,x,ic);sfx.note();}
   ask(t,x,ok,f){this.dlg.ask(t,x,[{label:'Cancelar'},{label:ok,kind:ok==='Excluir'||ok==='Remover'?'red':'blue',click:()=>{f();this.redraw();}}]);sfx.open();}
-  kb(t,v,ok,o){this.kbP.start(t,v,ok,o);sfx.open();}
+  kb(t,v,ok,o){if(this.full)return this.full.ask(t,o||{},ok);if(this.inside)this.place();this.kbP.start(t,v,ok,o);sfx.open();}
   // ---------- ações reais ----------
   // tudo abre no painel; só sai do app quando a pessoa confirma
   outside(t,x,f){this.dlg.ask(t,x,[{label:'Cancelar'},{label:'Abrir fora',icon:'ExternalLink',kind:'blue',click:f}]);sfx.open();}
   // cada janela (principal e a do lado) tem o próprio site e o próprio app
   get wins(){return[this.main,this.side];}
-  shape(kind,tall){const n=this.wins.filter(w=>w.job?.kind==='app'||w.browser).length,fps=this.lite||n?30:60;if(kind==='web')return this.lite?[1280,592,fps]:[1536,720,fps];const[a,b]=this.lite?[1280,720]:[1536,864];return tall?[b,a,fps]:[a,b,fps];}
+  shape(kind,tall){const n=this.wins.filter(w=>w.job?.kind==='app'||w.browser).length,fps=this.lite||n?30:60;if(kind==='web')return this.lite?[1280,592,fps]:[1536,720,fps];const b=this.lite?720:864;if(tall)return[b,b*16/9,fps];/* deitado: no formato da tela do celular, para encher a tela cheia; no VR, mais quadrado, para encher cada olho */const W=innerWidth,H=innerHeight,a=this.vr?1.34:clamp(Math.max(W,H)/Math.min(W,H),1.5,2.34);return[Math.round(b*a/16)*16,b,fps];}
   web(u,w=this.main){if(bridge.native){if(w.browser&&!w.browser.error){w.browser.pause(false);w.browser.nav('go',u);}else{w.browser?.close();w.browser=null;w.browser=new Remote('web',u,...this.shape('web'),(e,r)=>this.onScreen(e,r));}}if(w===this.side){w.show(true);w.go('navegador');this.redraw();}else this.go('navegador');}
   search(q,w){this.web('https://duckduckgo.com/?kl=br-pt&q='+encodeURIComponent(q),w);}
   closeBrowser(w=this.main){w.browser?.close();w.browser=null;if(w===this.main)this.leaveCinema();this.redraw();}
-  onScreen(e,r){const w=this.wins.find(w=>w.job===r||w.browser===r);if(!w)return;if(e.type==='input'&&!this.kbP.vis&&w.vis&&w.page===(r.kind==='web'?'navegador':'jogar'))this.kb(e.pass?'Senha':e.label||'Escrever na página','',v=>r.text(v,e.enter),{value:e.value||'',pass:e.pass});if(e.type==='blocked')this.toast('Bloqueado',e.text,'Lock');if(e.type==='closed')r===w.job?this.closeJob(w):this.closeBrowser(w);this.redraw();}
+  onScreen(e,r){const w=this.wins.find(w=>w.job===r||w.browser===r);if(!w)return;if(e.type==='input'&&!this.kbP.vis&&(this.full?.src===r||this.inside?.src===r||w.vis&&w.page===(r.kind==='web'?'navegador':'jogar')))this.kb(e.pass?'Senha':e.label||'Escrever na página','',v=>r.text(v,e.enter),{value:e.value||'',pass:e.pass});if(e.type==='blocked')this.toast('Bloqueado',e.text,'Lock');if(e.type==='closed'||e.type==='error'){if(this.full?.src===r)this.leaveFull();if(this.inside?.src===r)this.leaveInside();}if(e.type==='closed')r===w.job?this.closeJob(w):this.closeBrowser(w);this.redraw();}
   playGame(id){const g=GAMES.find(q=>q.id===id),w=this.main;if(!g)return;const run=()=>{if(w.job?.info!==g){w.job?.close();w.job=new g.cls(g,S.hi?.[id]||0,v=>{S.hi={...S.hi,[id]:v};save();});}this.go('jogar');};this.room(g.name,run,()=>{this.toSide();run();});}
   // já tem algo aberto: a pessoa escolhe entre trocar ou deixar os dois
   room(name,swap,both){const j=this.main.job;if(!j||j.error||(j.info.name||j.info.label)===name)return swap();this.dlg.ask(name,`${j.info.name||j.info.label} está aberto na janela principal.`,[{label:'Cancelar'},{label:'Trocar',click:swap},{label:'Deixar os dois',icon:'Pin',kind:'blue',click:both}]);sfx.open();}
   toSide(){const m=this.main,s=this.side;s.job?.close();s.job=m.job;m.job=null;s.go('jogar');s.show(true);}
   openApp(a,tall,w=this.main){const o=this.wins.find(q=>q!==w&&q.job?.info.pkg===a.pkg);if(o)return this.toast(a.label+' já está aberto',o===this.side?'Está na janela ao lado.':'Está na janela principal.','Info');
     if(w.job?.info.pkg===a.pkg&&!w.job.error&&(w.job.h>w.job.w)===!!tall){w===this.main?this.go('jogar'):w.show(true);return;}
-    w.job?.close();w.job=null;w.job=new Remote('app',a.pkg,...this.shape('app',tall),(e,r)=>this.onScreen(e,r));w.job.info=a;S.recent=[a.pkg,...S.recent.filter(x=>x!==a.pkg)].slice(0,12);save();if(w===this.main)this.go('jogar');else{w.show(true);w.go('jogar');sfx.open();}w.fit();this.redraw();}
+    w.job?.close();w.job=null;w.job=new Remote('app',a.pkg,...this.shape('app',tall),(e,r)=>this.onScreen(e,r));w.job.info=a;if(a.game&&!tall)w.job.ctl=mapperFor(w.job,a);S.recent=[a.pkg,...S.recent.filter(x=>x!==a.pkg)].slice(0,12);save();if(w===this.main)this.go('jogar');else{w.show(true);w.go('jogar');sfx.open();}w.fit();this.redraw();}
+  // ---------- tela cheia e jogo em volta ----------
+  // o que está aberto na janela e pode encher a tela
+  live(w){return w.page==='navegador'?w.browser:w.page==='jogar'?w.job:w.page==='videos'?this.movie:null;}
+  async goFull(w=this.main){const s=this.live(w);if(!s||s.error||this.full)return;if(this.vr)await this.stopVR();this.leaveCinema();s.ctl?.release();if(media.rec)await this.record();s.pause?.(false);$('#hud').hidden=true;this.full=new Play(this,s,s.info);sfx.open();}
+  leaveFull(){const f=this.full;if(!f)return;this.full=null;f.close();$('#hud').hidden=false;this.wd=true;this.wake=1;this.main.fit();this.side.fit();this.redraw();sfx.back();}
+  // o jogo enche a visão: a cabeça gira a câmera dele
+  goInside(w=this.main){const s=this.live(w);if(!s||s.error||s.v||this.inside)return;if(!this.vr)return this.vrMenu(()=>this.goInside(w));this.leaveCinema();this.back_=this.panels.filter(p=>p.vis&&p!==this.toastP&&p!==this.dlg&&p!==this.kbP);for(const p of this.back_)p.show(false);s.pause?.(false);this.inside=new Inside(this,s,s.info);document.body.classList.add('inside');sfx.open();
+    this.toast('Dentro do jogo',this.vr==='box'?'Toque na tela: pula. Segure: anda para frente.':'Arraste fora do jogo ou vire o celular para olhar.','Glasses');}
+  leaveInside(){const i=this.inside;if(!i)return;this.inside=null;i.close();document.body.classList.remove('inside');for(const p of this.back_)p.show(true);this.place();this.wd=true;this.redraw();sfx.back();}
+  toggleCtl(w){const j=w.job;if(!j)return;if(j.ctl){j.ctl.release();j.ctl=null;}else{j.ctl=mapperFor(j,j.info);this.toast('Controles no jogo','ANDAR, A, B, X e gatilhos agora valem dentro do jogo.','Gamepad2');}this.redraw();}
+  // quem recebe os analógicos e botões agora: o jogo ou a cena
+  get ctl(){if(this.dlg.vis||this.kbP.vis)return null;if(this.inside)return this.inside.map;return this.wins.find(w=>w.vis&&w.page==='jogar'&&w.job?.ctl&&w.job.ready)?.job.ctl||null;}
+  pads(side,name){if(this.full)return this.full.map;const c=this.ctl;if(!c||this.inside)return c;const h=this.hovers[side]||this.hover,p=h?.object.userData.panel;if((name==='trigger'||name==='a')&&h&&!(p?.ui.hh[side]==='scr'||p?.ui.hov==='scr'))return null;return c;}
   closeJob(w=this.main){w.job?.close();w.job=null;if(w===this.side)w.show(false);else{this.leaveCinema();if(w.page==='jogar'&&!w.back())w.go('home');}this.redraw();}
   playing(){const h=this.hover?.object.userData.panel,l=[h,...this.wins].filter(w=>w?.job?.stick&&w.vis&&w.page==='jogar');return l[0]?.job||null;}
   play(blob,name){this.movie?.close();this.movie=new Movie(blob,name,()=>{if(this.main.page==='videos')this.main.fit();this.redraw();});this.go('videos');}
@@ -162,20 +178,33 @@ class App{
     if(k==='quality')this.ask('Trocar a qualidade?','A cena precisa ser montada de novo. Suas páginas e ajustes ficam salvos.','Recarregar',()=>location.reload());if(k==='stick')this.input.labels();if(k==='hands')$('#bHands').classList.toggle('on',v);this.redraw();}
   volume(v){if(bridge.native)bridge.setVolume(v);else set('volume',v);this.redraw();} brightness(v){if(bridge.native)bridge.setBrightness(v);else set('bright',.5+v);this.redraw();}
   async toggleGyro(){const on=!S.gyro;if(on){const ok=await this.input.gyro(true);set('gyro',ok);this.toast(ok?'Sensor ligado':'Sensor indisponível',ok?'Vire o celular para olhar em volta.':'O aparelho ou o navegador não liberou o giroscópio.',ok?'Smartphone':'X');}else{this.input.gyro(false);set('gyro',false);this.toast('Sensor desligado','Arraste a tela para olhar.','Smartphone');}}
-  async toggleVR(){this.vr=!this.vr;document.body.classList.toggle('vr',this.vr);$('#bVR').classList.toggle('on',this.vr);if(this.vr){if(!this.input.gyroOn){const ok=await this.input.gyro(true);if(!ok)this.toast('Sem sensor de movimento','Arraste a tela para mover a visão.','Smartphone');}try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape');}catch{}this.aim(0,0);}else if(!S.gyro)this.input.gyro(false);this.applyFov();this.place();this.redraw();}
+  toggleVR(){return this.vr?this.stopVR():this.vrMenu();}
+  // dois jeitos: com os óculos, ou só com o celular na mão e um dedo em cada lado
+  vrMenu(then){this.dlg.ask('Modo VR Box','Com VR Box: coloque o celular nos óculos. Sem VR Box: segure o celular e use um dedo em cada lado, os dois gatilhos funcionam.',[{label:'Cancelar'},{label:'Com VR Box',icon:'Glasses',click:()=>this.startVR('box').then(then)},{label:'Sem VR Box',icon:'Hand',kind:'blue',click:()=>this.startVR('dual').then(then)}]);sfx.open();}
+  async stopVR(){if(!this.vr)return;this.leaveInside();return this.setVR(false);}
+  startVR(mode){return this.setVR(mode);}
+  async setVR(mode){this.release('left');this.release('right');this.vr=mode;const b=document.body.classList;b.toggle('vr',!!mode);b.toggle('dual',mode==='dual');$('#bVR').classList.toggle('on',!!mode);this.input.labels();
+    if(mode==='dual'){Object.assign(this.hands.left.aim,{x:-.12,y:-.04});Object.assign(this.hands.right.aim,{x:.12,y:-.04});this.active='right';try{await document.documentElement.requestFullscreen?.();}catch{}}
+    if(mode==='box'){if(!this.input.gyroOn){const ok=await this.input.gyro(true);if(!ok)this.toast('Sem sensor de movimento','Arraste a tela para mover a visão.','Smartphone');}try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape');}catch{}this.active='right';this.aim(0,0);}else if(!S.gyro)this.input.gyro(false);this.applyFov();this.place();this.redraw();}
   pad(){return this.input?.padName;}
   info(){if(!this._gpu){const g=this.r.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');this._gpu=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)).replace(/^ANGLE \((.*)\)$/,'$1').slice(0,60);}const c=this.r.domElement;return{gpu:this._gpu,w:c.width,h:c.height,ws:Math.round(this.ws/this.dpr*100),fps:Math.round(this.fps),tris:Math.round((this.tris||0)/1000),sensor:this.input.gyroOn?'ligado (3DoF)':this.input.hasGyro?'disponível, desligado':'não detectado'};}
   // ---------- ponteiro ----------
   get hand(){return this.hands[this.active];}
-  aim(x,y){const a=this.hand.aim;a.x=clamp(x,-.97,.97);a.y=clamp(y,-.95,.95);}
-  use(side){if(this.active===side)return;const a=this.hand.aim;this.active=side;Object.assign(this.hand.aim,a);}
-  cast3(x,y){this.ray.setFromCamera({x,y},this.cam);const o=[];if(this.stage!=='home'&&this.stage!=='login')return null;for(const p of this.panels)if(p.g.visible&&p.vis&&p!==this.toastP){o.push(p.face);if(p.grabHit)o.push(p.grabHit);}const h=this.ray.intersectObjects(o,false);
+  // cada mão tem alvo e gatilho próprios; hover e pressed falam da mão ativa
+  get hover(){return this.hovers[this.active];} set hover(h){this.hovers[this.active]=h;}
+  get pressed(){return this.presses[this.active];}
+  hovers={left:null,right:null};presses={left:null,right:null};
+  aim(x,y,side=this.active){const a=this.hands[side].aim;a.x=clamp(x,-.97,.97);a.y=clamp(y,-.95,.95);}
+  use(side){if(this.active===side)return;const a=this.hand.aim;const h=this.hover;this.active=side;if(this.vr==='dual')return;Object.assign(this.hand.aim,a);this.hovers.left=this.hovers.right=null;this.hover=h;}
+  // no modo sem óculos, cada mão mira a partir do olho do próprio lado
+  eye(side){return this.vr==='dual'?this.stereo.eye(side,this.cam,S.ipd):this.cam;}
+  cast3(x,y,side=this.active){this.ray.setFromCamera({x,y},this.eye(side));const o=[];if(this.stage!=='home'&&this.stage!=='login')return null;if(this.inside&&!this.dlg.vis&&!this.kbP.vis)return this.ray.intersectObject(this.inside.face,false)[0]||null;for(const p of this.panels)if(p.g.visible&&p.vis&&p!==this.toastP){o.push(p.face);if(p.grabHit)o.push(p.grabHit);}const h=this.ray.intersectObjects(o,false);
     // caixas de diálogo e teclado sempre têm prioridade
     const top=h.find(q=>q.object.userData.panel===this.dlg);const modal=this.dlg.vis?top:null;return modal||(this.dlg.vis?null:h[0])||null;}
-  press(side){this.use(side);const h=this.hover;if(!h)return;const g=h.object.userData.grab;if(g){this.grabStart(g);return;}const p=h.object.userData.panel;if(p){this.pressed=p;if(p.press(h.uv)){sfx.down();this.buzz(8);}}}
-  release(){if(this.grabbing){this.grabbing=null;return;}const p=this.pressed;this.pressed=null;if(p?.release()){sfx.up();for(const q of this.panels)q.dirty=true;}}
+  press(side,keep){if(!keep)this.use(side);const h=this.hovers[side];if(!h)return;const g=h.object.userData.grab;if(g){this.grabStart(g);return;}const p=h.object.userData.panel;if(p){this.presses[side]=p;if(p.press(h.uv,side)){sfx.down();this.buzz(8);}}}
+  release(side=this.active){if(this.grabbing?.side===side){this.grabbing=null;return;}const p=this.presses[side];this.presses[side]=null;if(p?.release(side)){sfx.up();for(const q of this.panels)q.dirty=true;}}
   buzz(ms){if(S.haptics)bridge.vibrate(ms);}
-  grabStart(p){p??=(this.hover?.object.userData.panel||this.hover?.object.userData.grab);if(!p?.grab)return;const w=p.g.getWorldPosition(V()),c=this.cam.getWorldPosition(V()),pt=this.hover.point;this.grabbing={p,d:pt.distanceTo(c),off:w.sub(pt)};this.buzz(12);}
+  grabStart(p){p??=(this.hover?.object.userData.panel||this.hover?.object.userData.grab);if(!p?.grab)return;const w=p.g.getWorldPosition(V()),c=this.cam.getWorldPosition(V()),pt=this.hover.point;this.grabbing={p,side:this.active,d:pt.distanceTo(c),off:w.sub(pt)};this.buzz(12);}
   // ---------- quadro ----------
   frame(dt){
     this.t+=dt;const I=this.input,cam=this.cam;I?.update(dt);
@@ -183,33 +212,34 @@ class App{
     if(this.fly){const f=this.fly;f.t=Math.min(1,f.t+dt/f.d);const e=f.t<.5?4*f.t**3:1-(-2*f.t+2)**3/2,m=(a,b)=>a+(b-a)*e;this.player.set(m(f.from.x,f.to.x),m(f.from.y,f.to.y),m(f.from.z,f.to.z));this.pitch=m(f.from.p,f.to.p);this.yaw=m(f.from.yaw,0);cam.rotation.set(this.pitch,this.yaw,0,'YXZ');if(f.t>=1){this.fly=null;this.arrive();}}
     for(const k in this.hands){const h=this.hands[k];h.rise=damp(h.rise??0,this.rising?1:0,3.6,dt);}
     cam.position.copy(this.player);if(I?.moving)cam.position.y+=Math.abs(Math.sin(this.t*6))*.012;cam.updateMatrixWorld();
-    if(this.vr){this.active='right';this.hand.aim.x=damp(this.hand.aim.x,0,20,dt);this.hand.aim.y=damp(this.hand.aim.y,0,20,dt);}
-    const a=this.hand.aim,h=this.cast3(a.x,a.y);this.hover=h;const hp=h?.object.userData.panel||null;
-    for(const p of this.panels){if(p===this.toastP)continue;if(p.hover(p===hp?h.uv:null)){sfx.hover();}if(p.bar)p.bar.material.color.set(h?.object.userData.grab===p||this.grabbing?.p===p?'#5aa8ff':'#fff');}
-    if(this.pressed&&hp===this.pressed)this.pressed.drag(h.uv);
-    if(this.grabbing){const g=this.grabbing;this.ray.setFromCamera(a,cam);const w=this.ray.ray.at(g.d,V()).add(g.off);w.y=clamp(w.y,.5,3.2);const c=cam.position;this.ui.updateMatrixWorld();const l=this.ui.worldToLocal(w.clone());g.p.g.position.lerp(l,1-Math.exp(-18*dt));const d=c.clone().sub(w);g.p.g.rotation.set(-Math.asin(clamp(d.y/d.length(),-1,1))*.6,Math.atan2(d.x,d.z)-this.ui.rotation.y,0,'YXZ');}
-    if(this.vr&&S.dwell&&hp){const id=hp.ui.hov;if(id&&id===this.dw?.id){this.dw.t+=dt;if(this.dw.t>1.5&&!this.dw.done){this.dw.done=true;this.press('right');this.release();}}else this.dw={id,t:0};}
-    let target,hit=null;if(h){target=h.point.clone();hit={normal:h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):null};}else{this.ray.setFromCamera(a,cam);target=this.ray.ray.at(3.2,V());}
-    for(const k in this.hands)this.hands[k].update(dt,this.t,cam,target,k===this.active?hit:null,k===this.active,S.hands&&this.hands[k].rise>.02,this.vr,I?.moving,this.kbP.vis,this.lite);
+    if(this.vr==='box'){this.active='right';this.hand.aim.x=damp(this.hand.aim.x,0,20,dt);this.hand.aim.y=damp(this.hand.aim.y,0,20,dt);}
+    const dual=this.vr==='dual',on={},hps={};for(const s of['left','right']){on[s]=s===this.active||dual||!!this.presses[s];const m=this.hands[s].aim,q=on[s]?this.cast3(m.x,m.y,s):null;this.hovers[s]=q;hps[s]=q?.object.userData.panel||null;}const a=this.hand.aim,h=this.hover,hp=hps[this.active];
+    for(const p of this.panels){if(p===this.toastP)continue;let hv=false;for(const s in hps)hv=p.hover(p===hps[s]?this.hovers[s].uv:null,s)||hv;if(hv)sfx.hover();if(p.bar)p.bar.material.color.set(this.hovers.left?.object.userData.grab===p||this.hovers.right?.object.userData.grab===p||this.grabbing?.p===p?'#5aa8ff':'#fff');}
+    for(const s in hps)if(this.presses[s]&&hps[s]===this.presses[s])this.presses[s].drag(this.hovers[s].uv,s);
+    if(this.grabbing){const g=this.grabbing;this.ray.setFromCamera(this.hands[g.side].aim,this.eye(g.side));const w=this.ray.ray.at(g.d,V()).add(g.off);w.y=clamp(w.y,.5,3.2);const c=cam.position;this.ui.updateMatrixWorld();const l=this.ui.worldToLocal(w.clone());g.p.g.position.lerp(l,1-Math.exp(-18*dt));const d=c.clone().sub(w);g.p.g.rotation.set(-Math.asin(clamp(d.y/d.length(),-1,1))*.6,Math.atan2(d.x,d.z)-this.ui.rotation.y,0,'YXZ');}
+    if(this.vr==='box'&&S.dwell&&hp&&!this.inside){const id=hp.ui.hov;if(id&&id===this.dw?.id){this.dw.t+=dt;if(this.dw.t>1.5&&!this.dw.done){this.dw.done=true;this.press('right');this.release();}}else this.dw={id,t:0};}
+    for(const k in this.hands){const q=this.hovers[k];let target=null,hit=null;const lit=on[k]&&!(this.inside&&this.vr==='box');if(lit){if(q){target=q.point.clone();hit={normal:q.face?q.face.normal.clone().transformDirection(q.object.matrixWorld):null};}else{this.ray.setFromCamera(this.hands[k].aim,this.eye(k));target=this.ray.ray.at(3.2,V());}}
+      this.hands[k].update(dt,this.t,cam,target,hit,lit,S.hands&&this.hands[k].rise>.02,this.vr,I?.moving,this.kbP.vis,this.lite);}
+    this.inside?.update(dt);
     if(I?.tp){const d=this.ray.setFromCamera({x:-.05,y:.12},cam)||this.ray.ray.direction;this.tp.update(true,this.hands.left.muzzle||cam.position,this.ray.ray.direction,this.t);}else this.tp.update(false);
     if(this.toastP.vis&&performance.now()>this.toastP.until)this.toastP.show(false);
     const bz=this.kbP.vis;if(this._bz!==bz){this._bz=bz;this.bar.g.position.y=bz?-3:1.03;}
     for(const w of[this.main,this.side])if(w.page==='capturas'&&w.st.capturas?.video&&!w.st.capturas.video.paused)w.dirty=true;
     for(const p of this.panels)p.update(dt);for(const w of[this.main,this.side])w.screen.update(dt);
-    for(const w of this.wins){w.browser?.pause(!(w.vis&&w.page==='navegador'));w.job?.pause(!(w.vis&&w.page==='jogar'));if(w.job&&w.job.ready!==w._jr){w._jr=w.job.ready;w.dirty=true;}}this.movie?.pause(!this.showing('videos'));if(this.movie&&!this.movie.v.paused&&this.showing('videos')&&(this._vt=(this._vt||0)+dt)>.5){this._vt=0;this.main.dirty=this.side.dirty=true;}
-    this.pipe.m.uniforms.dim.value=damp(this.pipe.m.uniforms.dim.value,this.cinema?.10:1,4,dt);this.env.update(this.t);this.lobby.update(this.t);this.r.toneMappingExposure=this.env.baseExp*(bridge.native?1:S.bright)*.98;if(this.changedView(dt))this.draw();
+    for(const w of this.wins){const z=this.inside?.src;w.browser?.pause(!(w.vis&&w.page==='navegador')&&z!==w.browser);w.job?.pause(!(w.vis&&w.page==='jogar')&&z!==w.job);if(w.job&&w.job.ready!==w._jr){w._jr=w.job.ready;w.dirty=true;}}this.movie?.pause(!this.showing('videos'));if(this.movie&&!this.movie.v.paused&&this.showing('videos')&&(this._vt=(this._vt||0)+dt)>.5){this._vt=0;this.main.dirty=this.side.dirty=true;}
+    this.pipe.m.uniforms.dim.value=damp(this.pipe.m.uniforms.dim.value,this.inside?0:this.cinema?.10:1,this.inside?9:4,dt);this.env.update(this.t);this.lobby.update(this.t);this.r.toneMappingExposure=this.env.baseExp*(bridge.native?1:S.bright)*.98;if(this.changedView(dt))this.draw();
   }
   // no Leve, se nada mudou na tela o quadro anterior continua valendo: menos calor e mais fôlego para os apps
-  changedView(dt){if(!this.lite||this.stage!=='home'||this.tp.g.visible||this.grabbing||this.wd)return true;
+  changedView(dt){if(!this.lite||this.stage!=='home'||this.inside||this.tp.g.visible||this.grabbing||this.wd)return true;
     let go=false;for(const p of this.panels){if(p.drew){p.drew=false;go=true;}}for(const w of this.wins){const s=w.screen.src;if(!s||!w.screen.m.visible)continue;if(s.fresh){s.fresh=false;go=true;}else if(s.stick&&!s.paused||s.v&&!s.v.paused)go=true;}
     if(this.wake>0){this.wake-=dt;go=true;}const c=this.cam,v=[...c.position.toArray(),...c.quaternion.toArray(),c.fov/90,c.aspect,this.pipe.m.uniforms.dim.value,this.dpr,this.ws];for(const k in this.hands){const h=this.hands[k];v.push(...h.obj.position.toArray(),...h.obj.quaternion.toArray(),...h.dot.position.toArray(),h.dot.visible?1:0,h.obj.visible?1:0,h.inp.sx||0,h.inp.sy||0);}
     for(const p of this.panels)v.push(p.open,p.g.position.x,p.g.position.y,p.g.position.z,p.g.rotation.y);const o=this._uk;if(!o||o.length!==v.length)go=true;else for(let i=0;i<v.length;i++)if(Math.abs(v[i]-o[i])>.00015){go=true;break;}
     if(go)this._uk=v;return go;}
   draw(){this.drawn=(this.drawn||0)+1;this.r.info.autoReset=false;this.r.info.reset();
     // o cenário só é redesenhado quando a visão mexe; parado, reaproveita a última imagem
-    const c=this.cam,k=[...c.position.toArray(),...c.quaternion.toArray(),c.fov/90,c.aspect,this.vr?S.ipd*10:0],o=this._wk;let mv=!o||o.length!==k.length;if(!mv)for(let i=0;i<k.length;i++)if(Math.abs(k[i]-o[i])>.00025){mv=true;break;}
-    const n=this.stage==='home'?this.Q.every:2;this._wn=(this._wn||0)+1;const fresh=mv||this.wd||this.r.shadowMap.needsUpdate||(n&&this._wn%n===0);if(fresh){this._wk=k;this.wd=false;}
-    if(this.vr)this.stereo.render(this.pipe,this.scene,this.cam,S.ipd,S.lens,this.ws,fresh);else this.pipe.render(this.scene,[{cam:this.cam,x:0,w:1}],this.ws,null,fresh);if(fresh)this.tris=this.r.info.render.triangles;}
+    const c=this.cam,k=[...c.position.toArray(),...c.quaternion.toArray(),c.fov/90,c.aspect,this.vr?S.ipd*10+(this.vr==='box'?5:0):0],o=this._wk;let mv=!o||o.length!==k.length;if(!mv)for(let i=0;i<k.length;i++)if(Math.abs(k[i]-o[i])>.00025){mv=true;break;}
+    const n=this.stage==='home'?this.Q.every:2;this._wn=(this._wn||0)+1;const need=mv||this.wd||this.r.shadowMap.needsUpdate||(n&&this._wn%n===0);const fresh=need&&!(this.inside&&this.pipe.m.uniforms.dim.value<.02);if(fresh){this._wk=k;this.wd=false;}
+    if(this.vr)this.stereo.render(this.pipe,this.scene,this.cam,S.ipd,S.lens&&this.vr==='box',this.ws,fresh);else this.pipe.render(this.scene,[{cam:this.cam,x:0,w:1}],this.ws,null,fresh);if(fresh)this.tris=this.r.info.render.triangles;}
   endTeleport(){if(this.tp.ok&&this.tp.end){const e=this.tp.end;$('#fade').classList.add('on');setTimeout(()=>{const dx=e.x-this.player.x,dz=e.z-this.player.z;this.player.x=e.x;this.player.z=e.z;$('#fade').classList.remove('on');sfx.up();},130);}else sfx.back();}
   // mede o desempenho e ajusta a resolução sozinho no modo automático
   meter(ms){const A=this.acc_;if(document.hidden||ms>400)return;A.n++;A.t+=ms;if(A.t<1500)return;this.fps=A.n/A.t*1000;A.n=A.t=0;if(S.quality==='auto'&&!this.lite&&!this.hint&&this.stage==='home'){this.slow=this.fps<30?(this.slow||0)+1:0;if(this.slow>5){this.hint=true;this.toast('Está travando?','Em Configurações → Imagem, escolha a qualidade Leve.','Cpu');}}if(S.fps)$('#fps').textContent=Math.round(this.fps)+' FPS';

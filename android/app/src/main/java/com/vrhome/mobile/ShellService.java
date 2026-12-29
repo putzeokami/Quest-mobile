@@ -116,13 +116,29 @@ public class ShellService extends IShell.Stub {
         p.toolType = MotionEvent.TOOL_TYPE_FINGER;
         MotionEvent.PointerCoords c = new MotionEvent.PointerCoords();
         c.x = x; c.y = y; c.size = 1;
-        c.pressure = action == MotionEvent.ACTION_UP ? 0 : 1;
+        c.pressure = 1;
         if (scroll != 0) c.setAxisValue(MotionEvent.AXIS_VSCROLL, scroll);
         return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, new MotionEvent.PointerProperties[]{p}, new MotionEvent.PointerCoords[]{c}, 0, 0, 1, 1, 0, 0, source, 0);
     }
 
-    @Override public void touch(int display, long down, int action, float x, float y) {
-        if (screens.containsKey(display)) send(motion(down, action, x, y, InputDevice.SOURCE_TOUCHSCREEN, 0), display);
+    // vários dedos no mesmo gesto: ids[i] é o dedo que está em xy[2i], xy[2i+1]
+    @Override public void touches(int display, long down, int action, int[] ids, float[] xy) {
+        if (screens.containsKey(display)) send(fingers(down, action, ids, xy), display);
+    }
+    static MotionEvent fingers(long down, int action, int[] ids, float[] xy) {
+        int n = ids.length;
+        MotionEvent.PointerProperties[] p = new MotionEvent.PointerProperties[n];
+        MotionEvent.PointerCoords[] c = new MotionEvent.PointerCoords[n];
+        for (int i = 0; i < n; i++) {
+            p[i] = new MotionEvent.PointerProperties(); p[i].id = ids[i]; p[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            c[i] = new MotionEvent.PointerCoords(); c[i].x = xy[2 * i]; c[i].y = xy[2 * i + 1]; c[i].size = 1; c[i].pressure = 1;
+        }
+        return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, n, p, c, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+    }
+    // troca para onde a imagem do app vai: painel da cena ou tela cheia
+    @Override public void surface(int display, Surface s) {
+        VirtualDisplay d = screens.get(display);
+        if (d != null) d.setSurface(s);
     }
     @Override public void scroll(int display, float x, float y, float d) {
         if (screens.containsKey(display)) send(motion(SystemClock.uptimeMillis(), MotionEvent.ACTION_SCROLL, x, y, InputDevice.SOURCE_MOUSE, d), display);
@@ -151,30 +167,5 @@ public class ShellService extends IShell.Stub {
     @Override public void destroy() {
         for (VirtualDisplay d : screens.values()) d.release();
         System.exit(0);
-    }
-
-    /** Só para teste pelo adb: abre um app numa tela virtual e grava a imagem. */
-    public static void main(String[] a) throws Exception {
-        android.os.Looper.prepareMainLooper();
-        ShellService s = new ShellService();
-        android.media.ImageReader r = android.media.ImageReader.newInstance(1280, 720, 1, 3);
-        int id = s.createDisplay("teste", 1280, 720, 240, r.getSurface());
-        System.out.println("tela " + id + " " + s.start(a[0], id));
-        for (int k = 0; k < 3; k++) {
-            Thread.sleep(5000);
-            android.media.Image i = r.acquireLatestImage();
-            System.out.println("imagem " + (i != null));
-            if (i != null) {
-                android.media.Image.Plane p = i.getPlanes()[0];
-                android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(p.getRowStride() / p.getPixelStride(), 720, android.graphics.Bitmap.Config.ARGB_8888);
-                b.copyPixelsFromBuffer(p.getBuffer());
-                try (java.io.FileOutputStream f = new java.io.FileOutputStream(a[1] + k + ".png")) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, f); }
-                i.close();
-            }
-            long t = SystemClock.uptimeMillis();
-            float x = Float.parseFloat(a[2]), y = Float.parseFloat(a[3]);
-            s.touch(id, t, 0, x, y); Thread.sleep(60); s.touch(id, t, 1, x, y);
-        }
-        s.destroy();
     }
 }

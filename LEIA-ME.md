@@ -41,7 +41,25 @@ A janela principal e a do lado têm cada uma o próprio app, jogo ou site. Use "
 
 Se travar: Configurações → Imagem → Qualidade → Leve. Ele tira sombras, relevo e vento, diminui a vegetação, roda sites e apps a 30 quadros por segundo e só redesenha quando algo muda.
 
+## Jogar em tela cheia
+
+Com um jogo, app ou site aberto no painel, toque em **Tela cheia**. A imagem vem direto do Android e a cena 3D para de desenhar, então sobra força para o jogo. Aceita vários dedos ao mesmo tempo.
+
+Aparece um joystick e os botões A, B e X, desenhados exatamente onde vão tocar no jogo. Em ☰ → **Ajustar botões**, arraste cada um para cima do botão do jogo, ou toque para ligar e desligar. O ajuste fica salvo para cada app. Um controle Bluetooth usa as mesmas posições. Se o jogo já tem joystick bom, use ☰ → **Esconder joystick** e jogue direto com os dedos.
+
+No painel, o ícone do controle liga os botões e o ANDAR da tela dentro do jogo.
+
+## Dois modos de VR Box
+
+- **Com VR Box**: celular nos óculos. A cabeça olha em volta e tocar na tela clica.
+- **Sem VR Box**: celular na mão. A tela se divide e cada dedo comanda o controle do seu lado, com os dois gatilhos valendo.
+
+O ícone dos óculos no painel **entra no jogo**: ele enche a visão, virar a cabeça gira a câmera do jogo e uma curva simula profundidade. Com os óculos e sem controle Bluetooth, tocar na tela pula e segurar anda para a frente. Giro, profundidade e tamanho ficam em Configurações → VR Box.
+
 ## Limites
+
+- Entrar no jogo não transforma um jogo comum em VR de verdade. Os dois olhos veem a mesma imagem, com profundidade simulada, e as mãos 3D não existem dentro dele.
+- Os botões na tela viram toques. Jogos competitivos podem não aceitar esse tipo de ajuda. Confira as regras do jogo ou esconda o joystick.
 
 - O celular mede só rotação (3DoF). Posição da cabeça e das mãos (6DoF) não existe aqui.
 - Sem o Shizuku, o Android só deixa abrir outros apps em tela cheia. Depois de reiniciar o celular, é preciso ligar o Shizuku de novo.

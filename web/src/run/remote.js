@@ -19,7 +19,8 @@ export class Remote{
     this.codec=c;this.dec=new VideoDecoder({output:f=>{this.frames=(this.frames||0)+1;this.next?.close();this.next=f;},error:e=>{this.lastErr=e.message;this.drop();}});this.dec.configure({codec:c,optimizeForLatency:true});}
   drop(){try{this.dec?.close();}catch{}this.dec=null;if(!this.closed)bridge.screenKeyframe(this.id);}
   update(){if(!this.next)return;const f=this.next;this.next=null;this.tex.setFrame(f);this.old?.close();this.old=this.cur;this.cur=f;this.ready=true;this.fresh=true;}
-  pointer(t,x,y){bridge.screenTouch(this.id,{down:0,up:1,move:2}[t],x*this.w,y*this.h);}
+  // f = número do dedo: vários podem tocar ao mesmo tempo
+  pointer(t,x,y,f=0){bridge.screenTouch(this.id,f,{down:0,up:1,move:2}[t],x*this.w,y*this.h);}
   scroll(x,y,d){bridge.screenScroll(this.id,x*this.w,y*this.h,d);}
   nav(c,a){bridge.screenNav(this.id,c,a||'');} text(t,enter){bridge.screenText(this.id,t,!!enter);} key(k){bridge.screenKey(this.id,k);}
   pause(p){if(this.id&&this.paused!==p){this.paused=p;bridge.screenPause(this.id,p);}}

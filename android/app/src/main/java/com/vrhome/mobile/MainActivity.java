@@ -13,6 +13,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.ContactsContract;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -25,6 +27,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.lang.ref.WeakReference;
@@ -38,6 +41,9 @@ public class MainActivity extends Activity {
     private static final int REQ_CONTACT = 7, REQ_MIC = 8, REQ_STORAGE = 9, REQ_FILE = 10;
     private static WeakReference<MainActivity> ref = new WeakReference<>(null);
     private WebView web;
+    private FrameLayout root;
+    private SurfaceView screen;
+    private ScreenHost shown;
     private PermissionRequest micReq;
     private android.webkit.ValueCallback<Uri[]> files;
 
@@ -85,9 +91,34 @@ public class MainActivity extends Activity {
                 else { micReq = r; requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC); }
             }
         });
-        setContentView(web);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        screen = null; shown = null;
+        setContentView(root);
         immersive();
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    /** Tela cheia: a imagem do app ou do site fica atrás da página, que passa a ser só os botões por cima. */
+    void full(ScreenHost s, float x, float y, float w, float h) {
+        if (web == null) return;
+        if (screen != null && shown != s) { root.removeView(screen); screen = null; shown = null; }
+        web.setBackgroundColor(s == null ? Color.BLACK : Color.TRANSPARENT);
+        if (s == null) return;
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Math.round(w * web.getWidth()), Math.round(h * web.getHeight()));
+        p.leftMargin = Math.round(x * web.getWidth());
+        p.topMargin = Math.round(y * web.getHeight());
+        if (screen != null) { screen.setLayoutParams(p); return; }
+        shown = s;
+        screen = new SurfaceView(this);
+        screen.getHolder().setFixedSize(s.w, s.h);
+        screen.getHolder().addCallback(new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder q) { s.full(q.getSurface()); }
+            @Override public void surfaceChanged(SurfaceHolder q, int f, int a, int b) { }
+            @Override public void surfaceDestroyed(SurfaceHolder q) { s.full(null); }
+        });
+        root.addView(screen, 0, p);
     }
 
     /** Entrega os arquivos do app e os ícones; nada disso passa pela internet. */
