@@ -1,5 +1,5 @@
 import {execSync} from 'child_process';
-const W=ms=>new Promise(r=>setTimeout(r,ms)),sh=c=>{try{return execSync(c,{encoding:'utf8'});}catch(e){return String(e.stdout||e);}};
+const W=ms=>new Promise(r=>setTimeout(r,ms)),sh=c=>{try{return execSync(c,{timeout:30000,encoding:'utf8'});}catch(e){return String(e.stdout||e);}};
 let n=0;const shot=t=>{sh(`adb exec-out screencap -p > out/${String(n++).padStart(2,'0')}-${t}.png`);};
 let L=[];for(let i=0;i<20;i++){try{L=await(await fetch('http://127.0.0.1:9222/json')).json();if(L.some(x=>x.url.includes('vrhome.local')))break;}catch{}await W(2000);}
 console.log(L.map(x=>x.url));const ws=new WebSocket(L.find(x=>x.url.includes('vrhome.local')).webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const P=new Map();ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){P.get(d.id)?.(d);P.delete(d.id);}else if(d.method==='Runtime.exceptionThrown')console.log('ERRO JS',JSON.stringify(d.params.exceptionDetails).slice(0,600));};
