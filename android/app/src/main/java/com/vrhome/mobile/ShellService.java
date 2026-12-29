@@ -168,29 +168,4 @@ public class ShellService extends IShell.Stub {
         for (VirtualDisplay d : screens.values()) d.release();
         System.exit(0);
     }
-
-    /** Só para teste pelo adb: abre um app numa tela virtual e grava a imagem. */
-    public static void main(String[] a) throws Exception {
-        android.os.Looper.prepareMainLooper();
-        ShellService s = new ShellService();
-        android.media.ImageReader r = android.media.ImageReader.newInstance(1280, 720, 1, 3);
-        int id = s.createDisplay("teste", 1280, 720, 240, r.getSurface());
-        System.out.println("tela " + id + " " + s.start(a[0], id));
-        for (int k = 0; k < 3; k++) {
-            Thread.sleep(5000);
-            android.media.Image i = r.acquireLatestImage();
-            System.out.println("imagem " + (i != null));
-            if (i != null) {
-                android.media.Image.Plane p = i.getPlanes()[0];
-                android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(p.getRowStride() / p.getPixelStride(), 720, android.graphics.Bitmap.Config.ARGB_8888);
-                b.copyPixelsFromBuffer(p.getBuffer());
-                try (java.io.FileOutputStream f = new java.io.FileOutputStream(a[1] + k + ".png")) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, f); }
-                i.close();
-            }
-            long t = SystemClock.uptimeMillis();
-            float x = Float.parseFloat(a[2]), y = Float.parseFloat(a[3]);
-            s.touch(id, t, 0, x, y); Thread.sleep(60); s.touch(id, t, 1, x, y);
-        }
-        s.destroy();
-    }
 }
