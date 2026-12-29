@@ -3,7 +3,7 @@ PS4='+ $(date +%T) '
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
 export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 export ANDROID_AVD_HOME=$HOME/avds; mkdir -p $ANDROID_AVD_HOME
-IMG="system-images;android-34;google_apis;x86_64"
+IMG="system-images;android-36;google_apis;x86_64"
 yes | timeout 300 sdkmanager --install emulator platform-tools "$IMG" > /dev/null
 echo no | avdmanager create avd -n t -k "$IMG" --force -d pixel_6
 C=$(find $ANDROID_AVD_HOME -path '*t.avd/config.ini' | head -1); printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\nhw.ramSize=6144\nhw.cpu.ncore=4\n' >> "$C"
