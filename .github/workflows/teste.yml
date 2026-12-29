@@ -21,7 +21,7 @@ jobs:
         timeout-minutes: 30
         continue-on-error: true
         run: |
-          for i in 1 2 3; do rm -f /tmp/caiu; rm -f out/*.png; bash teste/emulador.sh > out/log.txt 2>&1 || true; [ -f /tmp/caiu ] || break; pkill -9 qemu-system; adb kill-server; sleep 3; done
+          for GPU in swangle_indirect swiftshader_indirect swangle_indirect swiftshader_indirect; do export GPU; rm -f /tmp/caiu; echo $GPU >> out/tentativas.txt; rm -f out/*.png; bash teste/emulador.sh > out/log.txt 2>&1 || true; [ -f /tmp/caiu ] || break; pkill -9 qemu-system; adb kill-server; sleep 3; done
       - if: always()
         run: |
           rm -f out/gradle.txt; cp -r out /tmp/out; git checkout --orphan resultado-teste; git rm -rfq . ; cp -r /tmp/out/* .
