@@ -38,10 +38,10 @@ export class Input{
     c.addEventListener('pointermove',e=>{const p=this.ptr.get(e.pointerId),[x,y]=this.ndc(e);if(!p){if(e.pointerType==='mouse'&&!A.vr)A.aim(x,y);return;}
       const dx=e.clientX-p.px,dy=e.clientY-p.py;p.px=e.clientX;p.py=e.clientY;
       if(p.mode==='pinch'&&this.ptr.size===2){const[a,b]=[...this.ptr.values()];A.zoom=clamp(this.pin.z*Math.hypot(a.px-b.px,a.py-b.py)/Math.max(20,this.pin.d),.85,2.2);A.applyFov();return;}
-      if(p.mode==='ui')A.aim(x,y);else if(p.mode==='look'||p.mode==='vr'&&!this.gyroOn){const k=A.cam.fov*Math.PI/180/innerHeight*S.sens*1.15;A.yaw+=dx*k;if(!this.gyroOn)A.pitch=clamp(A.pitch+dy*k,-1.35,1.35);}});
+      if(p.mode==='ui')A.aim(x,y);else if(p.mode==='look'||p.mode==='vr'&&!this.gyroOn){const k=A.cam.fov*Math.PI/180/innerHeight*S.sens*1.15,v=S.invert?-1:1;A.yaw-=dx*k*v;if(!this.gyroOn)A.pitch=clamp(A.pitch-dy*k*v,-1.35,1.35);}});
     const up=e=>{const p=this.ptr.get(e.pointerId);if(!p)return;this.ptr.delete(e.pointerId);if(p.mode==='ui'){A.hand.inp.trigger=false;A.release();}else if(p.mode==='vr')A.release();else if(p.mode==='btn')this.btn(...p.b,false);};
     c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);c.addEventListener('contextmenu',e=>e.preventDefault());
-    c.addEventListener('wheel',e=>{const h=A.hover,p=h?.object.userData.panel;if(p)p.scrollBy(h.uv,e.deltaY);},{passive:true});}
+    c.addEventListener('wheel',e=>{const h=A.hover,p=h?.object.userData.panel;if(p?.scrollBy(h.uv,e.deltaY));},{passive:true});}
   keyboard(){const m={Enter:['right','trigger'],Escape:['right','b'],KeyX:['left','x'],KeyY:['left','y'],KeyH:['right','home'],KeyM:['left','menu'],KeyG:['right','grip']};
     addEventListener('keydown',e=>{const A=this.A;if(A.kbP?.vis){if(e.key==='Backspace')A.kbP.key('⌫');else if(e.key==='Enter')A.kbP.key('OK');else if(e.key==='Escape')A.kbP.key('X');else if(e.key.length===1){A.kbP.up=false;A.kbP.key(e.key);}e.preventDefault();return;}this.keys[e.code]=true;if(m[e.code]&&!e.repeat)this.btn(...m[e.code],true);});
     addEventListener('keyup',e=>{this.keys[e.code]=false;if(m[e.code])this.btn(...m[e.code],false);});}
@@ -59,11 +59,13 @@ export class Input{
   update(dt){const A=this.A,K=this.keys;this.pad(dt);this.moving=false;if(A.stage!=='home'){if(A.stage==='login'&&this.pr){A.aim(A.hand.aim.x+this.pr.x*dt*.9,A.hand.aim.y-this.pr.y*dt*1.4);}return;}if(this.q&&this.tq)this.q.slerp(this.tq,1-Math.exp(-38*dt));
     const m=this.pm&&(this.pm.x||this.pm.y)?this.pm:this.move,r=this.pr&&(this.pr.x||this.pr.y)?this.pr:this.right;
     let x=m.x+(K.KeyD?1:0)-(K.KeyA?1:0),y=m.y+(K.KeyS?1:0)-(K.KeyW?1:0);this.moving=Math.hypot(x,y)>.05;
+    const g=A.job;if(g?.stick&&A.showing('jogar')){g.stick(x,y);this.moving=false;}
     if(this.moving){const yaw=A.headYaw(),s=Math.sin(yaw),c=Math.cos(yaw),v=1.9*dt;const p=A.player;p.x+=(x*c+y*s)*v;p.z+=(y*c-x*s)*v;const l=Math.hypot(p.x,p.z);if(l>WALK_R){p.x*=WALK_R/l;p.z*=WALK_R/l;}}
     let rx=r.x+(K.ArrowRight?1:0)-(K.ArrowLeft?1:0),ry=r.y+(K.ArrowDown?1:0)-(K.ArrowUp?1:0);if(!rx&&!ry)return;
     const look=S.stick==='look'||A.vr;
     if(A.grabbing){A.grabbing.d=clamp(A.grabbing.d-ry*dt*1.6,1,4);}
     // apontando pra uma lista: o analógico no modo visão rola a página
-    const h=A.hover,hp=h?.object.userData.panel;if(look){if(Math.abs(ry)>Math.abs(rx)&&hp&&hp.ui.region(...hp.xy(h.uv))){hp.scrollBy(h.uv,ry*900*dt);return;}A.yaw-=rx*dt*1.9*S.sens;if(!this.gyroOn)A.pitch=clamp(A.pitch-ry*dt*1.3*S.sens,-1.35,1.35);return;}
-    const a=A.hand.aim,k=dt*1.15*S.sens;const nx=a.x+rx*k*.75,ny=a.y-ry*k*1.25;if(Math.abs(nx)>.62&&Math.sign(nx)===Math.sign(rx))A.yaw-=rx*dt*1.5*S.sens;else a.x=nx;if(Math.abs(ny)>.72&&Math.sign(ny)===-Math.sign(ry)){if(!this.gyroOn)A.pitch=clamp(A.pitch-ry*dt*1.1*S.sens,-1.35,1.35);}else a.y=ny;}
+    const h=A.hover,hp=h?.object.userData.panel;if(look){if(Math.abs(ry)>Math.abs(rx)&&hp?.scrollBy(h.uv,ry*900*dt))return;A.yaw-=rx*dt*1.9*S.sens;if(!this.gyroOn)A.pitch=clamp(A.pitch-ry*dt*1.3*S.sens,-1.35,1.35);return;}
+    // no modo ponteiro o analógico só move o ponteiro: a visão nunca gira junto
+    const a=A.hand.aim,k=dt*1.15*S.sens;A.aim(a.x+rx*k*.8,a.y-ry*k*1.35);}
 }

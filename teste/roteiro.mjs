@@ -1,0 +1,23 @@
+import {execSync} from 'child_process';
+const W=ms=>new Promise(r=>setTimeout(r,ms)),sh=c=>{try{return execSync(c,{encoding:'utf8'});}catch(e){return String(e.stdout||e);}};
+let n=0;const shot=t=>{sh(`adb exec-out screencap -p > out/${String(n++).padStart(2,'0')}-${t}.png`);};
+let L=[];for(let i=0;i<20;i++){try{L=await(await fetch('http://127.0.0.1:9222/json')).json();if(L.some(x=>x.url.includes('vrhome.local')))break;}catch{}await W(2000);}
+console.log(L.map(x=>x.url));const ws=new WebSocket(L.find(x=>x.url.includes('vrhome.local')).webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const P=new Map();ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){P.get(d.id)?.(d);P.delete(d.id);}else if(d.method==='Runtime.exceptionThrown')console.log('ERRO JS',JSON.stringify(d.params.exceptionDetails).slice(0,600));};
+const send=(method,params={})=>new Promise(r=>{P.set(++id,r);ws.send(JSON.stringify({id,method,params}));});await send('Runtime.enable');
+const E=async x=>{const r=await Promise.race([send('Runtime.evaluate',{expression:`(async()=>{${x}})()`,awaitPromise:true,returnByValue:true}),W(60000).then(()=>({t:1}))]);return r.t?'TEMPO':r.result?.exceptionDetails?'EXC '+JSON.stringify(r.result.exceptionDetails).slice(0,300):r.result?.result?.value;};
+const until=async(x,s=90)=>{for(let i=0;i<s;i++){if(await E(`return !!(${x})`)===true)return true;await W(1000);}return false;};
+console.log('login',await until(`window.app&&app.stage==='login'`,120));console.log(await E(`return navigator.userAgent+' '+devicePixelRatio+' '+innerWidth+'x'+innerHeight+' VD:'+typeof VideoDecoder`));
+await E(`app.login.f.name='Kay';app.login.create()`);console.log('home',await until(`app.stage==='home'`));await W(4000);await E(`app.dlg.show(false)`);await W(1500);shot('home');console.log(await E(`return JSON.stringify(app.info())+' apps:'+app.constructor.name+' shizuku:'+AndroidVR.shizuku()`));
+const st=()=>E(`const b=app.browser;return b?JSON.stringify({id:b.id,err:b.error,url:b.url,title:b.title,prog:b.progress,frames:b.frames,chunks:b.chunks,codec:b.codec,last:b.lastErr,ready:b.ready,vis:app.main.screen.m.visible}):'sem'`);
+await E(`app.web('https://pt.wikipedia.org/')`);await until('app.browser&&app.browser.frames>3',60);await W(12000);console.log('wiki',await st());shot('wiki');
+const f0=await E('return app.browser.frames');await E(`const b=app.browser;b.pointer('down',.5,.8);for(let i=0;i<12;i++){b.pointer('move',.5,.8-i*.05);await new Promise(r=>setTimeout(r,40));}b.pointer('up',.5,.2)`);await W(4000);console.log('rolou, quadros',f0,await E('return app.browser.frames'));shot('wiki-rolada');
+await E(`app.web('https://duckduckgo.com/')`);await W(15000);shot('ddg');
+await E(`const b=app.browser;b.nav('go','https://pt.wikipedia.org/wiki/Especial:Pesquisar')`);await W(12000);shot('pesquisar');
+await E(`app.browser.nav('go','https://m.youtube.com/')`);await W(20000);console.log('youtube',await st());shot('youtube');
+await E(`app.browser.nav('go','https://hextris.io/')`);await W(12000);shot('hextris');
+await E(`app.closeBrowser();app.playGame('dunas')`);await W(3000);await E(`app.job.pointer('down',.5,.5);app.job.pointer('up',.5,.5)`);await W(2500);shot('jogo');
+await E(`app.go('meusapps')`);await W(4000);console.log('apps',await E(`return document.querySelector('canvas')&&AndroidVR.getApps().slice(0,300)`));shot('meusapps');
+console.log('shizuku',await E('return AndroidVR.shizuku()'));await E('AndroidVR.shizukuAsk()');await W(4000);shot('permissao');sh('adb shell uiautomator dump /sdcard/u.xml; adb pull /sdcard/u.xml /tmp/u.xml');const x=sh('cat /tmp/u.xml');const m=x.match(/text="[^"]*(Allow all|Permitir|Allow|allow)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);if(m)sh(`adb shell input tap ${(+m[2]+ +m[4])/2|0} ${(+m[3]+ +m[5])/2|0}`);await W(3000);console.log('shizuku',await E('return AndroidVR.shizuku()'));
+await E(`app.openApp({pkg:'com.android.settings',label:'Settings'})`);await W(15000);const j=()=>E(`const b=app.job;return b?JSON.stringify({err:b.error,frames:b.frames,ready:b.ready,last:b.lastErr}):'sem'`);console.log('app no painel',await j());shot('app-no-painel');
+await E(`const b=app.job;b.pointer('down',.3,.45);await new Promise(r=>setTimeout(r,70));b.pointer('up',.3,.45)`);await W(5000);console.log(await j());shot('app-toque');
+await E(`app.job.key('back')`);await W(3000);shot('app-voltar');await E('app.closeJob()');await W(2000);console.log('fim',sh('adb shell dumpsys display | grep -c "Quest Mobile"'));shot('fim');process.exit(0);

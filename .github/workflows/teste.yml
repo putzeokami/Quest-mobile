@@ -1,0 +1,26 @@
+name: Testar no Android emulado
+on:
+  push:
+    branches: [teste]
+permissions:
+  contents: write
+jobs:
+  emulador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - run: |
+          keytool -genkeypair -keystore android/app/vrhome-teste.jks -storepass vrhome-teste -keypass vrhome-teste -alias vrhome -keyalg RSA -keysize 2048 -validity 100 -dname "CN=t"
+          mkdir -p out; gradle -p android assembleDebug --no-daemon > out/gradle.txt 2>&1 || { tail -60 out/gradle.txt > out/erro.txt; touch falhou; }
+      - if: hashFiles('falhou') == ''
+        run: bash teste/emulador.sh > out/log.txt 2>&1 || true
+      - if: always()
+        run: |
+          rm -f out/gradle.txt; cp -r out /tmp/out; git checkout --orphan resultado-teste; git rm -rfq . ; cp -r /tmp/out/* .
+          git config user.name teste; git config user.email teste@users.noreply.github.com
+          git add -- $(ls /tmp/out); git commit -qm "Resultado do teste"; git push -f origin resultado-teste

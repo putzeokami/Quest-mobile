@@ -83,7 +83,25 @@ public class Bridge {
     // o próprio Android pede a confirmação antes de remover
     @JavascriptInterface public void uninstall(String p) { start(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + p))); }
 
-    // ---------- links ----------
+    // ---------- telas dentro dos painéis ----------
+    private ScreenHost sc(String id) { return id == null ? null : ScreenHost.ALL.get(id); }
+    @JavascriptInterface public String screenOpen(String kind, String target, int w, int h) {
+        if (w < 320 || h < 320 || w > 2048 || h > 2048) return "";
+        if (kind.equals("web") && !target.startsWith("https://") && !target.startsWith("http://")) return "";
+        return ScreenHost.open(a, kind, target, w, h);
+    }
+    @JavascriptInterface public void screenClose(String id) { ScreenHost s = sc(id); if (s != null) s.close(); }
+    @JavascriptInterface public void screenPause(String id, boolean p) { ScreenHost s = sc(id); if (s != null) s.pause(p); }
+    @JavascriptInterface public void screenKeyframe(String id) { ScreenHost s = sc(id); if (s != null) s.keyframe(); }
+    @JavascriptInterface public void screenTouch(String id, int act, float x, float y) { ScreenHost s = sc(id); if (s != null) s.touch(act, x, y); }
+    @JavascriptInterface public void screenScroll(String id, float x, float y, float d) { ScreenHost s = sc(id); if (s != null) s.scroll(x, y, d); }
+    @JavascriptInterface public void screenNav(String id, String c, String arg) { ScreenHost s = sc(id); if (s != null) s.nav(c, arg); }
+    @JavascriptInterface public void screenText(String id, String t, boolean enter) { ScreenHost s = sc(id); if (s != null) s.text(t, enter); }
+    @JavascriptInterface public void screenKey(String id, String k) { ScreenHost s = sc(id); if (s != null) s.key(k); }
+    @JavascriptInterface public String shizuku() { return Shell.state(); }
+    @JavascriptInterface public void shizukuAsk() { a.runOnUiThread(Shell::ask); }
+
+    // ---------- links que a pessoa escolheu abrir fora ----------
     @JavascriptInterface public void openUrl(String u) {
         Uri uri = Uri.parse(u);
         String s = uri.getScheme() == null ? "" : uri.getScheme();

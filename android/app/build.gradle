@@ -6,8 +6,8 @@ android {
         applicationId "com.vrhome.mobile"
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
     }
     // chave só deste projeto de teste: mantém a mesma assinatura entre compilações,
     // assim o APK novo atualiza o antigo sem precisar desinstalar
@@ -23,7 +23,13 @@ android {
         debug { signingConfig signingConfigs.projeto }
         release { signingConfig signingConfigs.projeto; minifyEnabled false }
     }
+    buildFeatures { aidl true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
     androidResources { noCompress "html" }
     lint { abortOnError false; checkReleaseBuilds false }
+}
+dependencies {
+    // permissão para mostrar outros apps dentro do painel, só se a pessoa ligar o Shizuku
+    implementation "dev.rikka.shizuku:api:13.1.5"
+    implementation "dev.rikka.shizuku:provider:13.1.5"
 }

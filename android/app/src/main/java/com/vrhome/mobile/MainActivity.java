@@ -35,10 +35,11 @@ import org.json.JSONObject;
 /** Tela única: mostra a cena 3D em tela cheia e responde aos pedidos dela. */
 public class MainActivity extends Activity {
     static final String HOST = "vrhome.local";
-    private static final int REQ_CONTACT = 7, REQ_MIC = 8, REQ_STORAGE = 9;
+    private static final int REQ_CONTACT = 7, REQ_MIC = 8, REQ_STORAGE = 9, REQ_FILE = 10;
     private static WeakReference<MainActivity> ref = new WeakReference<>(null);
     private WebView web;
     private PermissionRequest micReq;
+    private android.webkit.ValueCallback<Uri[]> files;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -49,6 +50,8 @@ public class MainActivity extends Activity {
             p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(p);
         }
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
+        Shell.listen();
         build();
     }
 
@@ -61,11 +64,19 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
+        s.setAllowContentAccess(true); // só para ler o vídeo que a pessoa escolheu
         s.setTextZoom(100);
         web.addJavascriptInterface(new Bridge(this), "AndroidVR");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new WebChromeClient() {
+            // escolher um vídeo do celular para tocar no painel
+            @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (files != null) files.onReceiveValue(null);
+                files = cb;
+                try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), REQ_FILE); }
+                catch (Exception e) { files = null; return false; }
+                return true;
+            }
             @Override public void onPermissionRequest(PermissionRequest r) {
                 boolean audio = false;
                 for (String x : r.getResources()) audio |= PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x);
@@ -86,6 +97,10 @@ public class MainActivity extends Activity {
             if (!HOST.equals(u.getHost())) return null;
             try {
                 if ("/index.html".equals(u.getPath())) return ok("text/html", getAssets().open("index.html"));
+                if (u.getPathSegments().size() == 2 && "stream".equals(u.getPathSegments().get(0))) {
+                    ScreenHost s = ScreenHost.ALL.get(u.getPathSegments().get(1));
+                    if (s != null) return ok("application/octet-stream", s.stream());
+                }
                 if (u.getPathSegments().size() == 2 && "icon".equals(u.getPathSegments().get(0))) return ok("image/png", new ByteArrayInputStream(icon(u.getPathSegments().get(1))));
             } catch (Exception ignored) { }
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
@@ -104,6 +119,7 @@ public class MainActivity extends Activity {
         }
         // se o Android matar o processo de vídeo por falta de memória, a cena volta em vez de ficar preta
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            ScreenHost.closeAll();
             if (web != null) { WebView old = web; web = null; old.destroy(); }
             if (!isFinishing()) build();
             return true;
@@ -144,6 +160,7 @@ public class MainActivity extends Activity {
     // o seletor da agenda dá acesso só ao contato escolhido, sem pedir a agenda inteira
     @Override protected void onActivityResult(int q, int r, Intent d) {
         super.onActivityResult(q, r, d);
+        if (q == REQ_FILE) { if (files != null) files.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[]{d.getData()} : null); files = null; return; }
         if (q != REQ_CONTACT || r != RESULT_OK || d == null || d.getData() == null) return;
         String[] cols = {ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER};
         try (Cursor c = getContentResolver().query(d.getData(), cols, null, null, null)) {
@@ -156,7 +173,7 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); immersive(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); immersive(); event("resume", "null"); }
     @Override protected void onPause() { if (web != null) web.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
+    @Override protected void onDestroy() { ScreenHost.closeAll(); if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
 
     @SuppressWarnings("deprecation") private void immersive() {

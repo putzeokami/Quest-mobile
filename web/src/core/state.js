@@ -1,6 +1,6 @@
 // Estado salvo no aparelho. Cada conta local tem os próprios ajustes, pessoas, sites e favoritos.
 const BASE='vrhome.v1',LAST='vrhome.last';
-const def=()=>({name:'Jogador',avatar:0,mood:'sunset',quality:'auto',shadows:true,fps:false,gyro:false,sens:1,haptics:true,sound:true,ambient:false,volume:.7,bright:1,dist:1,hands:true,stick:'aim',mic:false,
+const def=()=>({name:'Jogador',avatar:0,mood:'sunset',quality:'auto',shadows:true,fps:false,gyro:false,sens:1,haptics:true,sound:true,ambient:false,volume:.7,bright:1,dist:1,hands:true,stick:'aim',mic:false,invert:false,hi:{},
   ipd:.063,lens:true,dwell:false,fav:[],recent:[],people:[],web:[],log:[],unread:0,seen:false});
 export const S=def();
 const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}};

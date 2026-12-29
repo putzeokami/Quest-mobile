@@ -4,6 +4,10 @@ import {MOODS} from './world/sky.js';
 import {Hand,Teleport} from './controllers/rig.js';
 import {Win,Bar,Toast,Dialog,Keyboard,PAGES} from './ui/shell.js';
 import {Stereo} from './vr/stereo.js';
+import {Pipe,toUI,UI_LAYER} from './vr/pipe.js';
+import {Remote} from './run/remote.js';
+import {Movie} from './run/video.js';
+import {GAMES} from './run/games/index.js';
 import {Input} from './core/input.js';
 import {S,set,save,log,onChange,useAccount,leaveAccount,lastAccount} from './core/state.js';
 import {accounts} from './core/accounts.js';
@@ -31,8 +35,9 @@ class App{
     r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.shadowMap.autoUpdate=false;
     cv.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('A placa de vídeo reiniciou','Toque em Recarregar para voltar.');});
     const mem=navigator.deviceMemory||4,weak=mem<=3||(navigator.hardwareConcurrency||8)<=4;
-    const lv=S.quality==='auto'?(weak?'low':'mid'):S.quality;this.Q={low:{detail:1,shadow:1024,dpr:1},mid:{detail:2,shadow:1536,dpr:1.5},high:{detail:2,shadow:2048,dpr:2}}[lv];
-    this.dpr=Math.min(devicePixelRatio||1,this.Q.dpr);
+    const lv=S.quality==='auto'?(weak?'low':'mid'):S.quality;this.Q={low:{detail:1,shadow:1024,dpr:1.1},mid:{detail:2,shadow:1536,dpr:1.75},high:{detail:2,shadow:2048,dpr:2.5}}[lv];
+    // interface sempre nativa; só o cenário (ws) varia
+    this.dpr=Math.min(devicePixelRatio||1,3);this.ws=Math.min(this.dpr,lv==='mid'?1.4:this.Q.dpr);this.pipe=new Pipe(r);
     this.scene=new THREE.Scene();this.cam=new THREE.PerspectiveCamera(58,1,.04,900);this.cam.rotation.order='YXZ';this.player=V(0,EYE,.9);this.yaw=0;this.pitch=-.055;this.zoom=1;this.scene.add(this.cam);
     this.resize();addEventListener('resize',()=>this.resize());
     const prog=p=>{$('#boot em').style.transform=`scaleX(${p})`;};
@@ -40,12 +45,12 @@ class App{
     prog(.9,'Montando os controles');await new Promise(r=>setTimeout(r));
     try{await document.fonts.load('600 20px Inter');}catch{}
     this.hands={right:new Hand('right',this.scene,this.Q.detail),left:new Hand('left',this.scene,this.Q.detail)};this.active='right';
-    this.tp=new Teleport(this.scene,WALK_R);this.stereo=new Stereo(r);this.ray=new THREE.Raycaster();
+    this.tp=new Teleport(this.scene,WALK_R);this.stereo=new Stereo(r);this.ray=new THREE.Raycaster();this.ray.layers.enableAll();for(const l of[this.env.sun,this.env.hemi])l.layers.enable(UI_LAYER);for(const k in this.hands){const h=this.hands[k];for(const o of[h.obj,h.laser,h.dot])toUI(o);}toUI(this.tp.g);
     this.ui=new THREE.Group();this.scene.add(this.ui);
     this.main=new Win(this,{});this.side=new Win(this,{width:2.0,side:true,order:4});this.side.show(false);this.side.open=0;this.bar=new Bar(this);this.toastP=new Toast();this.dlg=new Dialog();this.kbP=new Keyboard(this);this.login=new Login(this);this.lobby=new Lobby(this.scene);
     this.panels=[this.dlg,this.kbP,this.login,this.bar,this.main,this.side,this.toastP];for(const p of this.panels)this.ui.add(p.g);
     media.changed=()=>this.redraw();apps.changed=()=>this.redraw();apps.refresh();this.pollNotifs();
-    bridge.on('contact',p=>this.savePerson(p.name,p.tel));bridge.on('back',()=>this.back());bridge.on('resume',()=>{apps.refresh();this.pollNotifs(true);this.redraw();});bridge.on('notif',()=>{this.pollNotifs();this.redraw();});
+    bridge.on('contact',p=>this.savePerson(p.name,p.tel));bridge.on('back',()=>this.back());bridge.on('resume',()=>{apps.refresh();this.pollNotifs(true);this.redraw();});bridge.on('shizuku',()=>{if(this.stage==='home'&&bridge.shizuku()==='ok'){this.toast('Shizuku liberado','Seus apps agora abrem no painel.','Check');const a=this.want;this.want=null;if(a)this.openApp(a);}this.redraw();});bridge.on('notif',()=>{this.pollNotifs();this.redraw();});
     onChange((k,v)=>this.changed(k,v));
     this.input=new Input(this);this.t=0;this.stage='boot';this.place();
     // desenha os dois espaços uma vez, escondidos atrás da abertura, pra não engasgar depois
@@ -69,7 +74,7 @@ class App{
     if(S.gyro){const ok=await this.input.gyro(true);if(!ok)set('gyro',false);}
     if(!S.seen){S.seen=true;log('Bem-vindo ao Quest Mobile','Abra o Menu rápido para mudar ambiente, brilho e VR Box.','Sparkles');await W(900);if(this.stage==='home'&&this.main.page==='home'&&!this.dlg.vis&&!this.kbP.vis)this.dlg.ask(`Oi, ${S.name}!`,'É sua primeira vez aqui. Quer ver rapidinho como usar os controles?',[{label:'Agora não'},{label:'Ver como usar',kind:'blue',click:()=>this.go('ajuda')}]);}}
   recenterQuiet(){this.cam.rotation.set(this.pitch,this.yaw,0,'YXZ');this.cam.updateMatrixWorld();this.place();}
-  async logout(){if(this.stage!=='home')return;if(media.rec)await this.record();if(this.vr)await this.toggleVR();this.stage='leave';this.input.gyro(false);ambient(false);const F=$('#fade');F.classList.add('slow','on');$('#hud').hidden=true;await new Promise(r=>setTimeout(r,1000));this.viewMedia(null);leaveAccount();this.acc=null;media.items=[];this.rising=false;this.showLogin();F.classList.remove('on');}
+  async logout(){if(this.stage!=='home')return;if(media.rec)await this.record();if(this.vr)await this.toggleVR();this.stage='leave';this.closeBrowser();this.job?.close();this.job=null;this.movie?.close();this.movie=null;this.input.gyro(false);ambient(false);const F=$('#fade');F.classList.add('slow','on');$('#hud').hidden=true;await new Promise(r=>setTimeout(r,1000));this.viewMedia(null);leaveAccount();this.acc=null;media.items=[];this.rising=false;this.showLogin();F.classList.remove('on');}
   dropAccount(id){accounts.remove(id);media.wipe(id);}
   deleteAccount(){this.ask('Excluir esta conta?',`Apaga os ajustes, pessoas, sites e capturas de ${S.name} guardados no app. Não dá para desfazer.${bridge.native?' As cópias na galeria continuam.':''}`,'Excluir',async()=>{const id=this.acc.id;await this.logout();this.dropAccount(id);this.login.start();});}
   rename(){this.kb('Nome de usuário','',v=>{if(!v.trim())return;const p=accounts.problem(v,this.acc.id);if(p)return this.toast('Nome não aceito',p,'X');accounts.update(this.acc.id,{name:v.trim()});this.set('name',v.trim());},{value:S.name,max:20});}
@@ -81,17 +86,17 @@ class App{
   // ---------- posição dos painéis ----------
   place(){const y=this.headYaw();this.ui.position.set(this.player.x,0,this.player.z);this.ui.rotation.y=y;const d=S.dist;
     const at=(p,a,dist,h,t=0)=>{p.g.position.set(-Math.sin(a)*dist,h,-Math.cos(a)*dist);p.g.rotation.set(t,a,0,'YXZ');};
-    at(this.main,0,2.3*d,1.67);at(this.side,1.02,2.3*d,1.62);at(this.bar,0,1.58*d,1.03,-.42);at(this.kbP,0,1.50*d,1.17,-.34);at(this.toastP,0,2.0*d,2.21,.1);at(this.dlg,0,1.75*d,1.6);at(this.login,0,1.95,1.68);}
+    at(this.main,0,(this.cinema?2.75:2.3)*d,this.cinema?1.8:1.67);at(this.side,1.02,2.3*d,1.62);at(this.bar,0,1.58*d,1.03,-.42);at(this.kbP,0,1.50*d,1.17,-.34);at(this.toastP,0,2.0*d,2.21,.1);at(this.dlg,0,1.75*d,1.6);at(this.login,0,1.95,1.68);}
   headYaw(){const e=new THREE.Euler().setFromQuaternion(this.cam.quaternion,'YXZ');return e.y;}
   recenter(){if(!this.input.gyroOn){this.pitch=-.055;}this.cam.updateMatrixWorld();this.place();sfx.open();this.main.show(true);this.bar.show(true);}
   // ---------- navegação ----------
-  go(p,sec){this.main.show(true);this.bar.show(true);this.main.go(p,sec||null);if(p==='meusapps'||p==='biblioteca')apps.refresh();this.redraw();sfx.open();}
-  toggle(p){if(this.main.vis&&this.main.page===p&&p!=='home'){this.main.show(false);sfx.back();this.redraw();}else this.go(p);}
+  go(p,sec){this.main.show(true);if(!['navegador','jogar','videos'].includes(p))this.leaveCinema();if(!this.cinema)this.bar.show(true);this.main.go(p,sec||null);if(p==='meusapps'||p==='biblioteca')apps.refresh();this.redraw();sfx.open();}
+  toggle(p){this.leaveCinema();if(this.main.vis&&this.main.page===p&&p!=='home'){this.main.show(false);sfx.back();this.redraw();}else this.go(p);}
   home(){if(this.main.vis||this.bar.vis){this.hideAll();}else{this.main.show(true);this.bar.show(true);this.place();sfx.open();}this.redraw();}
-  hideAll(){this.main.show(false);this.side.show(false);this.bar.show(false);this.dlg.show(false);this.kbP.show(false);sfx.back();if(!this.hinted){this.hinted=true;this.toast('Menus escondidos','Toque em Início para trazer de volta.','House');}}
+  hideAll(){this.leaveCinema();this.main.show(false);this.side.show(false);this.bar.show(false);this.dlg.show(false);this.kbP.show(false);sfx.back();if(!this.hinted){this.hinted=true;this.toast('Menus escondidos','Toque em Início para trazer de volta.','House');}}
   closeWin(w){w.show(false);sfx.back();this.redraw();}
   pin(w){if(w===this.side){this.main.go(w.page,w.sec[w.page]);this.main.show(true);w.show(false);}else{const p=w.page;this.side.go(p,w.sec[p]);Object.assign(this.side.state(p),w.state(p));this.side.show(true);if(p!=='home')w.go('home');this.toast('Janela ao lado',`${PAGES[p].title} ficou à sua esquerda.`,'Pin');}this.redraw();}
-  back(){if(this.stage==='login'){if(this.kbP.vis)this.kbP.show(false);else if(this.dlg.vis)this.dlg.show(false);else if(!this.login.back()&&bridge.native)bridge.exit();return;}if(this.stage!=='home')return;if(this.vr){this.toggleVR();return;}if(this.kbP.vis){this.kbP.show(false);return;}if(this.dlg.vis){this.dlg.show(false);return;}if(!this.main.vis){this.go(this.main.page);return;}if(this.main.back()){sfx.back();this.redraw();}else if(bridge.native)this.ask('Sair do Quest Mobile?','Volta para a tela inicial do celular.','Sair',()=>bridge.exit());}
+  back(){if(this.stage==='login'){if(this.kbP.vis)this.kbP.show(false);else if(this.dlg.vis)this.dlg.show(false);else if(!this.login.back()&&bridge.native)bridge.exit();return;}if(this.stage!=='home')return;if(this.vr){this.toggleVR();return;}if(this.kbP.vis){this.kbP.show(false);return;}if(this.dlg.vis){this.dlg.show(false);return;}if(this.cinema){this.leaveCinema();return;}if(!this.main.vis){this.go(this.main.page);return;}if(this.main.back()){sfx.back();this.redraw();}else if(bridge.native)this.ask('Sair do Quest Mobile?','Volta para a tela inicial do celular.','Sair',()=>bridge.exit());}
   redraw(){for(const p of this.panels||[])p.dirty=true;} redrawSoon(){setTimeout(()=>{this.pollNotifs(true);this.redraw();},250);}
   help(){this.go('ajuda');}
   // ---------- avisos e perguntas ----------
@@ -99,17 +104,30 @@ class App{
   ask(t,x,ok,f){this.dlg.ask(t,x,[{label:'Cancelar'},{label:ok,kind:ok==='Excluir'||ok==='Remover'?'red':'blue',click:()=>{f();this.redraw();}}]);sfx.open();}
   kb(t,v,ok,o){this.kbP.start(t,v,ok,o);sfx.open();}
   // ---------- ações reais ----------
-  web(u,n){this.ask(`Abrir ${n||'site'}?`,`${u.replace(/^https?:\/\//,'')} abre no navegador do celular.`,'Abrir',()=>bridge.openUrl(u));}
+  // tudo abre no painel; só sai do app quando a pessoa confirma
+  outside(t,x,f){this.dlg.ask(t,x,[{label:'Cancelar'},{label:'Abrir fora',icon:'ExternalLink',kind:'blue',click:f}]);sfx.open();}
+  web(u){if(bridge.native){if(this.browser&&!this.browser.error){this.browser.pause(false);this.browser.nav('go',u);}else{this.browser?.close();this.browser=new Remote('web',u,1536,720,(e,r)=>this.onScreen(e,r));}}this.go('navegador');}
+  search(q){this.web('https://duckduckgo.com/?kl=br-pt&q='+encodeURIComponent(q));}
+  closeBrowser(){this.browser?.close();this.browser=null;this.leaveCinema();this.redraw();}
+  onScreen(e,r){if(e.type==='input'&&!this.kbP.vis&&this.showing(r.kind==='web'?'navegador':'jogar'))this.kb(e.pass?'Senha':e.label||'Escrever na página','',v=>r.text(v,e.enter),{value:e.value||'',pass:e.pass});if(e.type==='blocked')this.toast('Bloqueado',e.text,'Lock');if(e.type==='closed'){if(r===this.job)this.closeJob();else if(r===this.browser)this.closeBrowser();}this.redraw();}
+  playGame(id){const g=GAMES.find(q=>q.id===id);if(!g)return;if(!(this.job?.info===g)){this.job?.close();this.job=new g.cls(g,S.hi?.[id]||0,v=>{S.hi={...S.hi,[id]:v};save();});}this.go('jogar');}
+  openApp(a,tall){this.job?.close();const h=!!tall;this.job=new Remote('app',a.pkg,h?864:1536,h?1536:864,(e,r)=>this.onScreen(e,r));this.job.info=a;S.recent=[a.pkg,...S.recent.filter(x=>x!==a.pkg)].slice(0,12);save();this.go('jogar');this.main.fit();}
+  closeJob(){this.job?.close();this.job=null;this.leaveCinema();if(this.main.page==='jogar'&&!this.main.back())this.main.go('home');this.redraw();}
+  play(blob,name){this.movie?.close();this.movie=new Movie(blob,name,()=>{if(this.main.page==='videos')this.main.fit();this.redraw();});this.go('videos');}
+  closeMovie(){this.movie?.close();this.movie=null;this.leaveCinema();this.main.fit();this.redraw();}
+  pickVideo(){const i=document.createElement('input');i.type='file';i.accept='video/*';i.onchange=()=>i.files[0]&&this.play(i.files[0],i.files[0].name);i.click();}
+  showing(p){return this.main.vis&&this.main.page===p||this.side.vis&&this.side.page===p;}
+  toggleCinema(){this.cinema=!this.cinema;document.body.classList.toggle('fold',this.cinema);this.bar.show(!this.cinema);this.main.fit();this.place();this.redraw();}
+  leaveCinema(){if(this.cinema)this.toggleCinema();}
   static url(v){v=v.trim();if(!v)return null;if(/^https?:\/\//i.test(v))return v;if(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v))return'https://'+v;return null;}
-  openWebPrompt(){this.kb('Pesquisar ou digitar endereço','',v=>{if(v.trim())bridge.openUrl(App.url(v)||'https://www.google.com/search?q='+encodeURIComponent(v.trim()));});}
+  openWebPrompt(v){this.kb('Pesquisar ou digitar endereço','',t=>{t=t.trim();if(t)App.url(t)?this.web(App.url(t)):this.search(t);},{value:v||''});}
   addSite(){this.kb('Endereço do site (ex.: youtube.com)','',v=>{const u=App.url(v);if(!u)return v.trim()&&this.toast('Endereço inválido','Use algo como youtube.com','X');const n=u.replace(/^https?:\/\/(www\.)?/,'').split(/[./]/)[0];S.web=[...S.web.filter(q=>q.url!==u),{url:u,name:n[0].toUpperCase()+n.slice(1)}];save();this.toast('Site salvo',u,'Globe');this.redraw();});}
-  searchStore(){this.kb('Buscar na Google Play','',v=>v.trim()&&this.store(v.trim()));}
-  store(q){this.ask(`Procurar “${q}”?`,'A busca abre na Google Play do celular.','Abrir loja',()=>bridge.storeSearch(q));}
-  launch(a){if(!apps.launch(a.pkg))this.toast('Não consegui abrir',a.label,'X');this.redraw();}
+  launch(a){const z=bridge.shizuku();if(z==='ok')return this.openApp(a);this.want=a;
+    this.dlg.ask(a.label,z==='ask'?'Para abrir aqui no painel, falta você permitir o Shizuku.':z==='old'?'Abrir no painel precisa do Android 10 ou mais novo.':'Para rodar aqui dentro do painel, o Android exige o Shizuku ligado. Sem ele, o app só abre em tela cheia.',[{label:'Tela cheia',click:()=>{if(!apps.launch(a.pkg))this.toast('Não consegui abrir',a.label,'X');}},...(z==='old'?[]:[z==='ask'?{label:'Permitir',kind:'blue',click:()=>bridge.shizukuAsk()}:{label:'Como ligar',kind:'blue',click:()=>this.go('shizuku')}]),{label:'Fechar'}]);sfx.open();}
   appMenu(a){const f=S.fav.includes(a.pkg);this.dlg.ask(a.label,a.pkg,[{label:'Abrir',icon:'Play',kind:'blue',click:()=>this.launch(a)},{label:f?'Tirar dos favoritos':'Adicionar aos favoritos',icon:'Star',click:()=>{apps.fav(a.pkg);this.redraw();}},{label:'Informações do app',icon:'Info',click:()=>bridge.appInfo(a.pkg)},{label:'Desinstalar',icon:'Trash2',click:()=>bridge.uninstall(a.pkg)},{label:'Fechar',icon:'X'}]);sfx.open();}
   savePerson(name,tel){if(!name?.trim())return;S.people=[...S.people,{name:name.trim().slice(0,40),tel:(tel||'').trim()}];save();this.toast('Pessoa adicionada',name,'Users');this.redraw();}
   addPerson(){const type=()=>this.kb('Nome da pessoa','',n=>n.trim()&&this.kb(`Número de ${n.trim()} (com DDD, ex.: 5571999990000)`,'',t=>this.savePerson(n,t)));if(bridge.native||navigator.contacts?.select)this.dlg.ask('Adicionar pessoa','De onde vem o contato?',[{label:'Digitar',icon:'Keyboard',click:type},{label:'Agenda',icon:'Users',kind:'blue',click:()=>bridge.pickContact()}]);else type();}
-  person(p){const n=(p.tel||'').replace(/[^\d+]/g,'');this.dlg.ask(p.name,p.tel||'Sem número salvo',[{label:'Fechar'},{label:'Ligar',icon:'Phone',disabled:!n,click:()=>bridge.openUrl('tel:'+n)},{label:'Mensagem',icon:'MessageCircle',kind:'blue',disabled:!n,click:()=>bridge.openUrl('https://wa.me/'+n.replace('+',''))}]);}
+  person(p){const n=(p.tel||'').replace(/[^\d+]/g,'');this.dlg.ask(p.name,p.tel||'Sem número salvo',[{label:'Fechar'},{label:'Ligar',icon:'Phone',disabled:!n,click:()=>this.outside('Ligar?','A ligação abre o telefone do celular.',()=>bridge.openUrl('tel:'+n))},{label:'Mensagem',icon:'MessageCircle',kind:'blue',disabled:!n,click:()=>this.outside('Mandar mensagem?','A conversa abre no WhatsApp, fora do Quest Mobile.',()=>bridge.openUrl('https://wa.me/'+n.replace('+','')))}]);}
   async shareText(t){const r=await bridge.shareText(t);if(r==='copy')this.toast('Texto copiado','Cole em qualquer conversa.','Check');else if(!r)this.toast('Não deu para compartilhar','Este navegador não permite.','X');}
   async shareMedia(m){if(!await bridge.share(m)){bridge.save(m.blob,m.name);this.toast('Arquivo salvo','O compartilhamento direto não funciona aqui, então baixei o arquivo.','Download');}}
   cast(){if(bridge.native){bridge.cast();return;}this.ask('Transmitir a tela','O navegador não pode iniciar a transmissão. No APK este botão abre o espelhamento do Android para TV ou Chromecast.','Entendi',()=>{});}
@@ -131,7 +149,7 @@ class App{
   async toggleGyro(){const on=!S.gyro;if(on){const ok=await this.input.gyro(true);set('gyro',ok);this.toast(ok?'Sensor ligado':'Sensor indisponível',ok?'Vire o celular para olhar em volta.':'O aparelho ou o navegador não liberou o giroscópio.',ok?'Smartphone':'X');}else{this.input.gyro(false);set('gyro',false);this.toast('Sensor desligado','Arraste a tela para olhar.','Smartphone');}}
   async toggleVR(){this.vr=!this.vr;document.body.classList.toggle('vr',this.vr);$('#bVR').classList.toggle('on',this.vr);if(this.vr){if(!this.input.gyroOn){const ok=await this.input.gyro(true);if(!ok)this.toast('Sem sensor de movimento','Arraste a tela para mover a visão.','Smartphone');}try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape');}catch{}this.aim(0,0);}else if(!S.gyro)this.input.gyro(false);this.applyFov();this.place();this.redraw();}
   pad(){return this.input?.padName;}
-  info(){if(!this._gpu){const g=this.r.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');this._gpu=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)).replace(/^ANGLE \((.*)\)$/,'$1').slice(0,60);}const c=this.r.domElement;return{gpu:this._gpu,w:c.width,h:c.height,fps:Math.round(this.fps),tris:Math.round((this.tris||0)/1000),sensor:this.input.gyroOn?'ligado (3DoF)':this.input.hasGyro?'disponível, desligado':'não detectado'};}
+  info(){if(!this._gpu){const g=this.r.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');this._gpu=String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)).replace(/^ANGLE \((.*)\)$/,'$1').slice(0,60);}const c=this.r.domElement;return{gpu:this._gpu,w:c.width,h:c.height,ws:Math.round(this.ws/this.dpr*100),fps:Math.round(this.fps),tris:Math.round((this.tris||0)/1000),sensor:this.input.gyroOn?'ligado (3DoF)':this.input.hasGyro?'disponível, desligado':'não detectado'};}
   // ---------- ponteiro ----------
   get hand(){return this.hands[this.active];}
   aim(x,y){const a=this.hand.aim;a.x=clamp(x,-.97,.97);a.y=clamp(y,-.95,.95);}
@@ -162,12 +180,14 @@ class App{
     if(this.toastP.vis&&performance.now()>this.toastP.until)this.toastP.show(false);
     const bz=this.kbP.vis;if(this._bz!==bz){this._bz=bz;this.bar.g.position.y=bz?-3:1.03;}
     for(const w of[this.main,this.side])if(w.page==='capturas'&&w.st.capturas?.video&&!w.st.capturas.video.paused)w.dirty=true;
-    for(const p of this.panels)p.update(dt);this.env.update(this.t);this.lobby.update(this.t);this.r.toneMappingExposure=this.env.baseExp*(bridge.native?1:S.bright)*.98;this.draw();
+    for(const p of this.panels)p.update(dt);for(const w of[this.main,this.side])w.screen.update(dt);
+    this.browser?.pause(!this.showing('navegador'));this.job?.pause(!this.showing('jogar'));this.movie?.pause(!this.showing('videos'));if(this.movie&&!this.movie.v.paused&&this.showing('videos')&&(this._vt=(this._vt||0)+dt)>.5){this._vt=0;this.main.dirty=this.side.dirty=true;}
+    if(this.job&&this.job.ready!==this._jr){this._jr=this.job.ready;this.redraw();}this.pipe.m.uniforms.dim.value=damp(this.pipe.m.uniforms.dim.value,this.cinema?.10:1,4,dt);this.env.update(this.t);this.lobby.update(this.t);this.r.toneMappingExposure=this.env.baseExp*(bridge.native?1:S.bright)*.98;this.draw();
   }
-  draw(){this.r.info.autoReset=false;this.r.info.reset();if(this.vr)this.stereo.render(this.scene,this.cam,S.ipd,S.lens);else this.r.render(this.scene,this.cam);this.tris=this.r.info.render.triangles;}
+  draw(){this.r.info.autoReset=false;this.r.info.reset();if(this.vr)this.stereo.render(this.pipe,this.scene,this.cam,S.ipd,S.lens,this.ws);else this.pipe.render(this.scene,[{cam:this.cam,x:0,w:1}],this.ws);this.tris=this.r.info.render.triangles;}
   endTeleport(){if(this.tp.ok&&this.tp.end){const e=this.tp.end;$('#fade').classList.add('on');setTimeout(()=>{const dx=e.x-this.player.x,dz=e.z-this.player.z;this.player.x=e.x;this.player.z=e.z;$('#fade').classList.remove('on');sfx.up();},130);}else sfx.back();}
   // mede o desempenho e ajusta a resolução sozinho no modo automático
   meter(ms){const A=this.acc_;if(document.hidden||ms>400)return;A.n++;A.t+=ms;if(A.t<1500)return;this.fps=A.n/A.t*1000;A.n=A.t=0;if(S.fps)$('#fps').textContent=Math.round(this.fps)+' FPS';
-    if(S.quality==='auto'&&!media.rec){const cap=Math.min(devicePixelRatio||1,this.Q.dpr);const lo=Math.min(1,cap);let d=this.dpr;if(this.fps<42)d=Math.max(lo,d-.15);else if(this.fps>57&&d<cap&&(this.good=(this.good||0)+1)>4){d=Math.min(cap,d+.1);this.good=0;}if(this.fps<30&&d<=lo&&this.env.sun.castShadow&&!this.noSh){this.noSh=true;this.env.sun.castShadow=false;}if(d!==this.dpr){if(d<this.dpr)this.good=-8;this.dpr=d;this.resize();}}}
+    if(S.quality==='auto'){const cap=Math.min(this.dpr,this.Q.dpr),lo=Math.min(.85,cap);let d=this.ws;if(this.fps<42)d=Math.max(lo,d-.15);else if(this.fps>56&&d<cap&&(this.good=(this.good||0)+1)>3){d=Math.min(cap,d+.12);this.good=0;}if(this.fps<26&&d<=lo&&this.env.sun.castShadow&&!this.noSh){this.noSh=true;this.env.sun.castShadow=false;}if(d!==this.ws){if(d<this.ws)this.good=-8;this.ws=d;}}}
 }
 window.app=new App();window.app.boot();
