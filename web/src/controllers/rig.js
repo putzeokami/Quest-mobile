@@ -8,10 +8,10 @@ export class Hand{
     const g=new THREE.CylinderGeometry(.0011,.0022,1,8,1,true);g.rotateX(-Math.PI/2);g.translate(0,0,-.5);const n=g.attributes.position.count,c=new Float32Array(n*4);for(let i=0;i<n;i++){const k=-g.attributes.position.getZ(i);c.set([1,1,1,k<.5?.85:.25],i*4);}g.setAttribute('color',new THREE.BufferAttribute(c,4));
     this.laser=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,toneMapped:false,fog:false}));this.laser.renderOrder=60;this.laser.frustumCulled=false;scene.add(this.laser);
     this.dot=new THREE.Group();const a=new THREE.Mesh(new THREE.CircleGeometry(.0085,24),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,depthTest:false,toneMapped:false,fog:false})),b=new THREE.Mesh(new THREE.RingGeometry(.0085,.0115,24),new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:.4,depthTest:false,toneMapped:false,fog:false}));a.renderOrder=62;b.renderOrder=61;this.dot.add(a,b);this.ring=a;scene.add(this.dot);}
-  update(dt,t,cam,target,hit,active,visible,vr,moving,low){
+  update(dt,t,cam,target,hit,active,visible,vr,moving,low,calm){
     const h=Math.tan(cam.fov*Math.PI/360)*.52,hw=h*cam.aspect,m=this.m;
     const bx=vr?.17:Math.min(.292,hw*.50),by=vr?-.235:-h*.84;
-    this.lo=damp(this.lo||0,low?1:0,10,dt);const bob=Math.sin(t*1.4+m)*.0016+(moving?Math.sin(t*9+m)*.004:0);this.kick=damp(this.kick,this.inp.trigger?1:0,20,dt);
+    this.lo=damp(this.lo||0,low?1:0,10,dt);const bob=(calm?0:Math.sin(t*1.4+m)*.0016)+(moving?Math.sin(t*9+m)*.004:0);this.kick=damp(this.kick,this.inp.trigger?1:0,20,dt);
     const local=V(m*bx*(1+this.lo*.42)+this.aim.x*.03*(active?1:0),by+bob-this.lo*.05-(1-(this.rise??1))*.34+this.aim.y*.02,-.52+this.kick*.006);cam.localToWorld(local);
     const tgt=active?target:cam.localToWorld(V(m*.30,-.05,-2.2));
     const M=new THREE.Matrix4().lookAt(local,tgt,V(0,1,0)),q=new THREE.Quaternion().setFromRotationMatrix(M);q.multiply(new THREE.Quaternion().setFromAxisAngle(V(0,0,1),-m*.10));

@@ -53,12 +53,13 @@ export class Environment{
     const T=this.T=makeTextures(this.r,hi>1?1024:512);
     progress(.2,'Pintando o céu');await wait();
     this.sky=new Sky(this.r,this.scene,hi>1?4096:2048);
-    this.sun=new THREE.DirectionalLight('#fff',4);this.sun.castShadow=true;
+    this.sun=new THREE.DirectionalLight('#fff',4);this.sun.castShadow=!!q.shadow;
     Object.assign(this.sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:5,far:75});this.sun.shadow.bias=-.0006;this.sun.shadow.normalBias=.035;
     this.sun.shadow.mapSize.setScalar(q.shadow||1024);this.sun.shadow.intensity=.92;
     this.scene.add(this.sun,this.sun.target);this.hemi=new THREE.HemisphereLight('#fff','#000',1);this.scene.add(this.hemi);
-    const std=(t,o={})=>{const m=new THREE.MeshStandardMaterial({map:t?.map,normalMap:t?.normalMap,roughness:.92,...o});return m;};
-    const lam=(t,o={})=>new THREE.MeshLambertMaterial({map:t?.map,normalMap:t?.normalMap,...o});
+    // no Leve: material simples, sem relevo por pixel; o desenho das pedras continua na textura
+    const std=(t,o={})=>{if(hi<2){const{roughness,metalness,normalScale,...p}=o;return new THREE.MeshLambertMaterial({map:t?.map,...p});}const m=new THREE.MeshStandardMaterial({map:t?.map,normalMap:t?.normalMap,roughness:.92,...o});return m;};
+    const lam=(t,o={})=>{const{normalScale,...p}=o;return hi<2?new THREE.MeshLambertMaterial({map:t?.map,...p}):new THREE.MeshLambertMaterial({map:t?.map,normalMap:t?.normalMap,...o});};
     const add=(g,m,cast=true,recv=true)=>{const o=new THREE.Mesh(g,m);o.castShadow=cast;o.receiveShadow=recv;G.add(o);return o;};
 
     progress(.3,'Esculpindo as montanhas');await wait();
@@ -116,11 +117,11 @@ export class Environment{
     this.lounge(add,T,plaster);this.village(add,T);
 
     progress(.8,'Plantando as palmeiras');await wait();
-    const leaf=leafMaterial(this.time),trunks=[],lv=[],nuts=[];
+    const leaf=leafMaterial(this.time,hi<2),trunks=[],lv=[],nuts=[];
     const P=[[-4.6,-8.2,6.4,1.5,21],[-6.6,-9.8,8.6,1.6,31],[-1.7,-10.4,7.4,1.0,33],[9.4,-8.4,7.8,1.4,44],[12.4,-5.0,9.4,1.5,57],[-11.6,-4.4,7.2,1.8,62],[-12.6,3.6,8.4,1.2,71],[-7.6,10.6,7.6,1.4,82],[14.2,5.4,9,1.4,95],[4.2,13.4,8.2,1.5,101]];
-    for(const[x,z,h,l,s]of P){const p=palm(s,h,l,hi);for(const g of[p.trunk,p.leaves,p.nuts])g.translate(x,-.2,z);trunks.push(p.trunk);lv.push(p.leaves);nuts.push(p.nuts);}
+    for(const[x,z,h,l,s]of hi<2?P.filter((_,i)=>![1,4,8].includes(i)):P){const p=palm(s,h,l,hi);for(const g of[p.trunk,p.leaves,p.nuts])g.translate(x,-.2,z);trunks.push(p.trunk);lv.push(p.leaves);nuts.push(p.nuts);}
     const bu=[[-3.6,-9.4,'banana',1.5],[-5.4,-9.0,'agave',1.0],[-2.4,-9.9,'fern',.9],[7.2,-9.6,'banana',1.9],[8.8,-9.6,'fern',1.3],[10.3,-7.9,'banana',2.2],[11.2,-6.2,'agave',1.4],[12,-3.6,'banana',2],[12,-1.4,'fern',1.4],[12.2,1.4,'banana',2.1],[11.9,3.6,'agave',1.3],[-9.6,-6.8,'fern',1.1],[-11.8,-.6,'agave',1.2],[-10.6,6.6,'banana',1.8],[-8.8,8.6,'fern',1.3],[6,12.6,'banana',2.1],[2,12.8,'fern',1.4],[9.4,10.2,'agave',1.4]];
-    bu.forEach(([x,z,k,s],i)=>{const g=bush(i*7+3,k,s);const onStep=x>6.5&&Math.hypot(x,z)<11.4&&Math.atan2(z,x)>-1.0;g.translate(x,onStep?1.15:-.05,z);lv.push(g);});
+    (hi<2?bu.filter((_,i)=>i%3!==2):bu).forEach(([x,z,k,s],i)=>{const g=bush(i*7+3,k,s);const onStep=x>6.5&&Math.hypot(x,z)<11.4&&Math.atan2(z,x)>-1.0;g.translate(x,onStep?1.15:-.05,z);lv.push(g);});
     add(mergeGeometries(trunks),lam(T.bark));add(mergeGeometries(lv),leaf);add(mergeGeometries(nuts),new THREE.MeshLambertMaterial({vertexColors:true}));
     // poeira dourada no ar
     const n=90,pp=new Float32Array(n*3),rr=rng(8);for(let i=0;i<n;i++){const a=rr()*6.28,d=2+rr()*9;pp.set([Math.cos(a)*d,.3+rr()*4,Math.sin(a)*d],i*3);}

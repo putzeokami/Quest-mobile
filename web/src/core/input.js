@@ -9,7 +9,7 @@ export class Input{
     this.hasGyro=false;const f=e=>{if(e.alpha!=null){this.hasGyro=true;removeEventListener('deviceorientation',f);}};addEventListener('deviceorientation',f);}
   H(s){return this.A.hands[s].inp;}
   // ----- botões do controle: um caminho só, venha do toque, do teclado ou do Bluetooth -----
-  btn(side,name,on){const A=this.A,h=this.H(side);if(!!h[name]===on)return;h[name]=on;const st=A.stage;if(on&&st!=='home'&&!(st==='login'&&['trigger','a','b'].includes(name)))return;
+  btn(side,name,on){const A=this.A,h=this.H(side);if(!!h[name]===on)return;h[name]=on;A.wake=.6;const st=A.stage;if(on&&st!=='home'&&!(st==='login'&&['trigger','a','b'].includes(name)))return;
     if(name==='trigger'||name==='a'){on?A.press(side):A.release();return;}
     if(name==='grip'){if(on){A.use(side);A.grabStart();}else A.grabbing=null;return;}
     if(!on)return;A.buzz(8);
@@ -59,7 +59,7 @@ export class Input{
   update(dt){const A=this.A,K=this.keys;this.pad(dt);this.moving=false;if(A.stage!=='home'){if(A.stage==='login'&&this.pr){A.aim(A.hand.aim.x+this.pr.x*dt*.9,A.hand.aim.y-this.pr.y*dt*1.4);}return;}if(this.q&&this.tq)this.q.slerp(this.tq,1-Math.exp(-38*dt));
     const m=this.pm&&(this.pm.x||this.pm.y)?this.pm:this.move,r=this.pr&&(this.pr.x||this.pr.y)?this.pr:this.right;
     let x=m.x+(K.KeyD?1:0)-(K.KeyA?1:0),y=m.y+(K.KeyS?1:0)-(K.KeyW?1:0);this.moving=Math.hypot(x,y)>.05;
-    const g=A.job;if(g?.stick&&A.showing('jogar')){g.stick(x,y);this.moving=false;}
+    const g=A.playing();if(g){g.stick(x,y);this.moving=false;}
     if(this.moving){const yaw=A.headYaw(),s=Math.sin(yaw),c=Math.cos(yaw),v=1.9*dt;const p=A.player;p.x+=(x*c+y*s)*v;p.z+=(y*c-x*s)*v;const l=Math.hypot(p.x,p.z);if(l>WALK_R){p.x*=WALK_R/l;p.z*=WALK_R/l;}}
     let rx=r.x+(K.ArrowRight?1:0)-(K.ArrowLeft?1:0),ry=r.y+(K.ArrowDown?1:0)-(K.ArrowUp?1:0);if(!rx&&!ry)return;
     const look=S.stick==='look'||A.vr;

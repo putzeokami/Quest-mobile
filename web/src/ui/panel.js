@@ -39,7 +39,7 @@ export class Panel{
   update(dt){
     this.open=damp(this.open,this.vis?1:0,this.speed||16,dt);if(!this.vis&&this.open<.02)this.open=0;this.g.visible=this.open>.01;
     if(this.g.visible){const k=.9+.1*this.open;this.g.scale.set(k,k*(.6+.4*this.open),k);this.face.material.opacity=this.opacity*this.open;}
-    if(this.dirty&&this.g.visible){this.dirty=false;this.ui.begin();const c=this.ui.c;c.save();c.beginPath();c.roundRect(0,0,this.w,this.h,this.radius);c.clip();this.draw(this.ui);c.restore();
+    if(this.dirty&&this.g.visible){this.dirty=false;this.drew=true;this.ui.begin();const c=this.ui.c;c.save();c.beginPath();c.roundRect(0,0,this.w,this.h,this.radius);c.clip();this.draw(this.ui);c.restore();
       const g=c.createLinearGradient(0,0,0,this.h);g.addColorStop(0,'rgba(255,255,255,.30)');g.addColorStop(.2,'rgba(255,255,255,.08)');g.addColorStop(1,'rgba(255,255,255,.04)');c.strokeStyle=g;c.lineWidth=2;c.beginPath();c.roundRect(1,1,this.w-2,this.h-2,this.radius);c.stroke();
       this.tex.needsUpdate=true;}
   }

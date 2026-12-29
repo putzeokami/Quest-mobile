@@ -6,8 +6,8 @@ android {
         applicationId "com.vrhome.mobile"
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName "1.2"
+        versionCode 4
+        versionName "1.3"
     }
     // chave só deste projeto de teste: mantém a mesma assinatura entre compilações,
     // assim o APK novo atualiza o antigo sem precisar desinstalar

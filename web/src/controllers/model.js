@@ -63,13 +63,15 @@ function glyph(draw,round=true){
   const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');x.fillStyle='#18191b';x.fillRect(0,0,96,96);x.strokeStyle=x.fillStyle='#d9dadc';x.lineWidth=6;x.lineCap='round';x.lineJoin='round';x.font='600 50px Inter,Arial';x.textAlign='center';x.textBaseline='middle';draw(x);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
+// no modo Leve, o mesmo material sem a camada de verniz
+function LiteMat({clearcoat,clearcoatRoughness,...o}){return new THREE.MeshStandardMaterial(o);}
 let shared;
 export function createController(side,detail=2){
   const L=side==='left',root=new THREE.Group(),m=L?-1:1;
   shared??={
     body:surfaceNets(body,[-.054,-.102,-.056],[.054,.034,.104],detail>1?.0021:.003),
-    shell:new THREE.MeshPhysicalMaterial({color:'#dbe3e6',emissive:'#8fa0a6',emissiveIntensity:.13,roughness:.40,clearcoat:.25,clearcoatRoughness:.45}),
-    black:new THREE.MeshPhysicalMaterial({color:'#0c0d0f',roughness:.28,clearcoat:.7,clearcoatRoughness:.22}),
+    shell:new(detail>1?THREE.MeshPhysicalMaterial:LiteMat)({color:'#dbe3e6',emissive:'#8fa0a6',emissiveIntensity:.13,roughness:.40,clearcoat:.25,clearcoatRoughness:.45}),
+    black:new(detail>1?THREE.MeshPhysicalMaterial:LiteMat)({color:'#0c0d0f',roughness:.28,clearcoat:.7,clearcoatRoughness:.22}),
     rubber:new THREE.MeshStandardMaterial({color:'#17181a',roughness:.78}),
     grey:new THREE.MeshStandardMaterial({color:'#c9c8c6',roughness:.5}),
   };
@@ -108,7 +110,7 @@ export function createController(side,detail=2){
   const R1=.0500,R2=.0530;
   const curve=new class extends THREE.Curve{getPoint(t,o=V()){const a=t*Math.PI*2;return o.set(Math.sin(a)*R1,0,Math.cos(a)*R2);}}();
   const w=t=>{const f=.5+.5*Math.cos(t*Math.PI*2);return lerp(.0062,.0128,smooth(.05,.75,f));};
-  add(loft(curve,t=>({x:.0031,y:w(t),n:4.5}),{steps:120,seg:28,closed:true}),S.shell,ring);
+  add(loft(curve,t=>({x:.0031,y:w(t),n:4.5}),{steps:detail>1?120:64,seg:detail>1?28:16,closed:true}),S.shell,ring);
   // filete luminoso próprio deste projeto, na borda interna do anel
   parts.glow=add(loft(new class extends THREE.Curve{getPoint(t,o=V()){const a=(-.33+t*.66)*Math.PI*2;return o.set(Math.sin(a)*(R1-.0030),0,Math.cos(a)*(R2-.0030));}}(),()=>({x:.0006,y:.0007}),{steps:70,seg:8}),new THREE.MeshBasicMaterial({color:L?'#37d6c4':'#ff9a4a',toneMapped:false}),ring);
   // costura do corpo

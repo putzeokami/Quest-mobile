@@ -35,6 +35,12 @@ Lista e abertura de apps instalados, notificações do Android, volume e brilho 
 - **Vídeos** do celular e os gravados no app.
 - **Apps instalados**, com o Shizuku ligado (Android 10 ou mais novo). Passo a passo em Configurações → Android → Apps dentro do painel.
 
+## Dois ao mesmo tempo e modo Leve
+
+A janela principal e a do lado têm cada uma o próprio app, jogo ou site. Use "Ao lado" na borda de baixo do painel, ou "Abrir ao lado" nos três pontinhos do app.
+
+Se travar: Configurações → Imagem → Qualidade → Leve. Ele tira sombras, relevo e vento, diminui a vegetação, roda sites e apps a 30 quadros por segundo e só redesenha quando algo muda.
+
 ## Limites
 
 - O celular mede só rotação (3DoF). Posição da cabeça e das mãos (6DoF) não existe aqui.

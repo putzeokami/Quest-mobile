@@ -17,17 +17,17 @@ const ajuda={title:'Como usar',icon:'Info',draw(u,a,A){const x=a.x+40,w=a.w-80;u
 export const PAGES={home,explorar,store,navegador,jogar,videos,shizuku,biblioteca,meusapps,pessoas,social,notificacoes,config,capturas,rapido,ajuda};
 export const BASE=[1360,740,2.55];
 export class Win extends Panel{
-  constructor(A,o){super({w:BASE[0],h:BASE[1],width:o.width||BASE[2],grab:true,order:10,res:1.6,...o});this.A=A;this.screen=new Screen(this);this.page='home';this.sec={};this.st={};this.hist=[];this.base=[BASE[0],BASE[1],this.width];}
+  constructor(A,o){super({w:BASE[0],h:BASE[1],width:o.width||BASE[2],grab:true,order:10,res:A.lite?1.2:1.6,...o});this.A=A;this.screen=new Screen(this);this.page='home';this.sec={};this.st={};this.hist=[];this.base=[BASE[0],BASE[1],this.width];}
   state(p=this.page){return this.st[p]??={};}
   go(p,sec,keep){if(!PAGES[p])return;if(p!==this.page&&!keep){this.hist.push(this.page);if(this.hist.length>20)this.hist.shift();}this.page=p;if(sec)this.sec[p]=sec;this.fit();this.ui.hov=null;this.dirty=true;}
-  fit(){let s=PAGES[this.page].size;if(typeof s==='function')s=s(this.A);const k=this.A.cinema&&!this.side?1.42:1,b=s?[s[0],s[1],s[2]*this.base[2]/BASE[2]]:this.base;if(b[0]!==this.w||b[1]!==this.h||b[2]*k!==this.width){this.w=0;this.size(b[0],b[1],b[2]*k);}this.dirty=true;}
-  back(){const s=this.state('capturas');if(this.page==='store'&&this.state('store').item){this.state('store').item=null;return true;}if(this.page==='navegador'&&this.A.browser?.back){this.A.browser.nav('back');return true;}if(this.page==='capturas'&&s.view){this.A.viewMedia(null);return true;}const p=this.hist.pop();if(p){this.go(p,null,true);return true;}if(this.page!=='home'){this.go('home',null,true);return true;}return false;}
+  fit(){let s=PAGES[this.page].size;if(typeof s==='function')s=s(this.A,this);const k=this.A.cinema&&!this.side?1.42:1,b=s?[s[0],s[1],s[2]*this.base[2]/BASE[2]]:this.base;if(b[0]!==this.w||b[1]!==this.h||b[2]*k!==this.width){this.w=0;this.size(b[0],b[1],b[2]*k);}this.dirty=true;}
+  back(){const s=this.state('capturas');if(this.page==='store'&&this.state('store').item){this.state('store').item=null;return true;}if(this.page==='navegador'&&this.browser?.back){this.browser.nav('back');return true;}if(this.page==='capturas'&&s.view){this.A.viewMedia(null);return true;}const p=this.hist.pop();if(p){this.go(p,null,true);return true;}if(this.page!=='home'){this.go('home',null,true);return true;}return false;}
   draw(u){const P=PAGES[this.page],A=this.A,W=this.w,H=this.h,sh=46;A.cur=this;
     u.rect(0,0,W,H,0,C.bg);const c=u.c,g=c.createLinearGradient(0,0,0,150);g.addColorStop(0,'rgba(255,255,255,.055)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,W,150);
     let sx=0,sec=null;
     if(P.side){sx=268;sec=this.sec[this.page]||P.side[0].id;u.rect(0,0,sx,H,0,C.side);u.text(P.short||P.title,28,46,{size:28,weight:700,max:sx-44});
       P.side.forEach((s,i)=>{const y=86+i*58,on=s.id===sec,t=u.hit('sd'+s.id,0,y,sx,54,{click:()=>s.go&&s.go!==this.page?this.go(s.go,s.go==='capturas'?null:undefined):(this.sec[this.page]=s.id,this.dirty=true)});u.rect(10,y,sx-20,54,8,on?C.blue:t.h?'#3a3e43':null);u.icon(s.icon,40,y+27,23,on?'#fff':C.sub);u.text(s.label,68,y+28,{size:20,weight:on?650:500,color:on||t.h?'#fff':'#cfd2d6',max:sx-90});});}
-    const ar={x:sx,y:0,w:W-sx,h:H-sh};P.draw(u,ar,A,sec,this.state());const sc=P.screen?.(A,ar);this.screen.set(sc?.rect,sc?.src);
+    const ar={x:sx,y:0,w:W-sx,h:H-sh};P.draw(u,ar,A,sec,this.state());const sc=P.screen?.(A,ar,this);this.screen.set(sc?.rect,sc?.src);
     // tira da janela: fechar, minimizar, título e fixar ao lado
     u.rect(0,H-sh,W,sh,0,C.strip);u.button('wx',12,H-sh+4,44,38,{icon:'X',kind:'ghost',click:()=>A.closeWin(this)});u.button('wm',62,H-sh+4,44,38,{icon:'Minus',kind:'ghost',click:()=>A.hideAll()});u.text(P.title,W/2,H-sh/2+1,{size:17,weight:600,align:'center',color:'#d5d8dc'});
     u.button('wp',112,H-sh+4,130,38,{icon:'Pin',label:this.side?'Trazer':'Ao lado',size:15,kind:'ghost',click:()=>A.pin(this)});

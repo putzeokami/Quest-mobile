@@ -85,10 +85,10 @@ public class Bridge {
 
     // ---------- telas dentro dos painéis ----------
     private ScreenHost sc(String id) { return id == null ? null : ScreenHost.ALL.get(id); }
-    @JavascriptInterface public String screenOpen(String kind, String target, int w, int h) {
+    @JavascriptInterface public String screenOpen(String kind, String target, int w, int h, int fps) {
         if (w < 320 || h < 320 || w > 2048 || h > 2048) return "";
         if (kind.equals("web") && !target.startsWith("https://") && !target.startsWith("http://")) return "";
-        return ScreenHost.open(a, kind, target, w, h);
+        return ScreenHost.open(a, kind, target, w, h, Math.max(15, Math.min(60, fps)));
     }
     @JavascriptInterface public void screenClose(String id) { ScreenHost s = sc(id); if (s != null) s.close(); }
     @JavascriptInterface public void screenPause(String id, boolean p) { ScreenHost s = sc(id); if (s != null) s.pause(p); }

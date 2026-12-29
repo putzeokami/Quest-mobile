@@ -7,6 +7,6 @@ export class Stereo{
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
     this.m=new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;varying vec2 v;void main(){vec2 e=vec2(fract(v.x*2.),v.y);float k=smoothstep(0.,.03,e.x)*smoothstep(1.,.97,e.x)*smoothstep(0.,.03,e.y)*smoothstep(1.,.97,e.y);gl_FragColor=vec4(texture2D(t,v).rgb*k,1.);}',depthTest:false,depthWrite:false,toneMapped:false});
     const q=new THREE.Mesh(g,this.m);q.frustumCulled=false;this.sc.add(q);}
-  render(pipe,scene,camera,ipd,lens,scale){camera.updateMatrixWorld();this.cam.eyeSep=ipd;this.cam.aspect=.5;this.cam.update(camera);
-    pipe.render(scene,[{cam:this.cam.cameraL,x:0,w:.5},{cam:this.cam.cameraR,x:.5,w:.5}],scale,lens?this:null);}
+  render(pipe,scene,camera,ipd,lens,scale,fresh){camera.updateMatrixWorld();this.cam.eyeSep=ipd;this.cam.aspect=.5;this.cam.update(camera);
+    pipe.render(scene,[{cam:this.cam.cameraL,x:0,w:.5},{cam:this.cam.cameraR,x:.5,w:.5}],scale,lens?this:null,fresh);}
 }

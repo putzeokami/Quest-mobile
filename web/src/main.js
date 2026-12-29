@@ -35,10 +35,11 @@ class App{
     r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.shadowMap.autoUpdate=false;
     cv.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('A placa de vídeo reiniciou','Toque em Recarregar para voltar.');});
     const mem=navigator.deviceMemory||4,weak=mem<=3||(navigator.hardwareConcurrency||8)<=4;
-    const lv=S.quality==='auto'?(weak?'low':'mid'):S.quality;this.Q={low:{detail:1,shadow:1024,dpr:1.1},mid:{detail:2,shadow:1536,dpr:1.75},high:{detail:2,shadow:2048,dpr:2.5}}[lv];
+    const lv=S.quality==='auto'?(weak?'low':'mid'):S.quality;// every: de quantos em quantos quadros o cenário parado é redesenhado (0 = só quando a visão mexe)
+    this.Q={low:{detail:1,shadow:0,dpr:.9,ui:2,aa:[0,2],every:0},mid:{detail:2,shadow:1536,dpr:1.5,ui:2.6,aa:[2,4],every:4},high:{detail:2,shadow:2048,dpr:2.5,ui:3,aa:[4,4],every:1}}[lv];this.lite=lv==='low';
     // interface sempre nativa; só o cenário (ws) varia
-    this.dpr=Math.min(devicePixelRatio||1,3);this.ws=Math.min(this.dpr,lv==='mid'?1.4:this.Q.dpr);
-    this.scene=new THREE.Scene();this.pipe=new Pipe(r,this.scene);this.cam=new THREE.PerspectiveCamera(58,1,.04,900);this.cam.rotation.order='YXZ';this.player=V(0,EYE,.9);this.yaw=0;this.pitch=-.055;this.zoom=1;this.scene.add(this.cam);
+    this.dpr=Math.min(devicePixelRatio||1,this.Q.ui);this.ws=Math.min(this.dpr,lv==='mid'?1.3:this.Q.dpr);
+    this.scene=new THREE.Scene();this.pipe=new Pipe(r,this.scene,this.Q.aa);this.cam=new THREE.PerspectiveCamera(58,1,.04,900);this.cam.rotation.order='YXZ';this.player=V(0,EYE,.9);this.yaw=0;this.pitch=-.055;this.zoom=1;this.scene.add(this.cam);
     this.resize();addEventListener('resize',()=>this.resize());
     const prog=p=>{$('#boot em').style.transform=`scaleX(${p})`;};
     this.env=new Environment(r,this.scene,this.Q);await this.env.build(prog);this.env.mood(S.mood);
@@ -56,11 +57,11 @@ class App{
     // desenha os dois espaços uma vez, escondidos atrás da abertura, pra não engasgar depois
     prog(.96);await new Promise(r=>setTimeout(r));this.frame(.016);await new Promise(r=>setTimeout(r));this.world(false);this.frame(.016);prog(1);
   }
-  run(){let last=performance.now();this.fps=60;this.acc_={n:0,t:0};this.r.setAnimationLoop(n=>{const dt=Math.min(.05,(n-last)/1000);this.meter(n-last);last=n;this.frame(dt);});
+  run(){let last=performance.now();this.fps=60;this.acc_={n:0,t:0};this.r.setAnimationLoop(n=>{if(n-last<14.2)return;/* telas de 90 e 120 Hz: 60 quadros bastam e esquentam menos */const dt=Math.min(.05,(n-last)/1000);this.meter(n-last);last=n;this.frame(dt);});
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&media.rec)this.record();});
-    setInterval(()=>{this.bar.dirty=true;if(this.main.page==='rapido'||media.rec)this.main.dirty=true;},1000);}
+    setInterval(()=>{const k=[new Date().getMinutes(),bridge.battery()?.level,bridge.online(),!!media.rec].join();if(k!==this._bk){this._bk=k;this.bar.dirty=true;}if(this.main.page==='rapido'&&this.main.vis&&(this._rk=!this._rk)||media.rec)this.main.dirty=true;},2000);}
   // ---------- conta local e entrada ----------
-  world(on){const e=this.env;e.group.visible=e.sky.mesh.visible=e.dust.visible=on;for(const f of e.flames)f.visible=on;this.lobby.g.visible=!on;}
+  world(on){const e=this.env;this.wd=true;e.group.visible=e.sky.mesh.visible=on;e.dust.visible=on&&!this.lite;for(const f of e.flames)f.visible=on;this.lobby.g.visible=!on;}
   showLogin(){this.stage='login';this.world(false);this.player.set(0,EYE,.9);this.yaw=0;this.pitch=-.03;this.zoom=1;this.applyFov();this.cam.rotation.set(this.pitch,0,0,'YXZ');for(const p of[this.main,this.side,this.bar,this.toastP,this.dlg,this.kbP]){p.show(false);p.open=0;}for(const k in this.hands){this.hands[k].rise=0;this.hands[k].first=true;}$('#hud').hidden=true;this.place();this.login.speed=5;this.login.open=0;this.login.start();}
   async enter(a,fresh){
     if(this.stage!=='login')return;this.stage='enter';accounts.touch(a);this.acc=a;useAccount(a,fresh);media.acc=a.id;media.items=[];media.load().then(()=>this.redraw());sfx.enter();
@@ -74,7 +75,7 @@ class App{
     if(S.gyro){const ok=await this.input.gyro(true);if(!ok)set('gyro',false);}
     if(!S.seen){S.seen=true;log('Bem-vindo ao Quest Mobile','Abra o Menu rápido para mudar ambiente, brilho e VR Box.','Sparkles');await W(900);if(this.stage==='home'&&this.main.page==='home'&&!this.dlg.vis&&!this.kbP.vis)this.dlg.ask(`Oi, ${S.name}!`,'É sua primeira vez aqui. Quer ver rapidinho como usar os controles?',[{label:'Agora não'},{label:'Ver como usar',kind:'blue',click:()=>this.go('ajuda')}]);}}
   recenterQuiet(){this.cam.rotation.set(this.pitch,this.yaw,0,'YXZ');this.cam.updateMatrixWorld();this.place();}
-  async logout(){if(this.stage!=='home')return;if(media.rec)await this.record();if(this.vr)await this.toggleVR();this.stage='leave';this.closeBrowser();this.job?.close();this.job=null;this.movie?.close();this.movie=null;this.input.gyro(false);ambient(false);const F=$('#fade');F.classList.add('slow','on');$('#hud').hidden=true;await new Promise(r=>setTimeout(r,1000));this.viewMedia(null);leaveAccount();this.acc=null;media.items=[];this.rising=false;this.showLogin();F.classList.remove('on');}
+  async logout(){if(this.stage!=='home')return;if(media.rec)await this.record();if(this.vr)await this.toggleVR();this.stage='leave';for(const w of this.wins){w.browser?.close();w.job?.close();w.browser=w.job=null;}this.leaveCinema();this.movie?.close();this.movie=null;this.input.gyro(false);ambient(false);const F=$('#fade');F.classList.add('slow','on');$('#hud').hidden=true;await new Promise(r=>setTimeout(r,1000));this.viewMedia(null);leaveAccount();this.acc=null;media.items=[];this.rising=false;this.showLogin();F.classList.remove('on');}
   dropAccount(id){accounts.remove(id);media.wipe(id);}
   deleteAccount(){this.ask('Excluir esta conta?',`Apaga os ajustes, pessoas, sites e capturas de ${S.name} guardados no app. Não dá para desfazer.${bridge.native?' As cópias na galeria continuam.':''}`,'Excluir',async()=>{const id=this.acc.id;await this.logout();this.dropAccount(id);this.login.start();});}
   rename(){this.kb('Nome de usuário','',v=>{if(!v.trim())return;const p=accounts.problem(v,this.acc.id);if(p)return this.toast('Nome não aceito',p,'X');accounts.update(this.acc.id,{name:v.trim()});this.set('name',v.trim());},{value:S.name,max:20});}
@@ -94,8 +95,13 @@ class App{
   toggle(p){this.leaveCinema();if(this.main.vis&&this.main.page===p&&p!=='home'){this.main.show(false);sfx.back();this.redraw();}else this.go(p);}
   home(){if(this.main.vis||this.bar.vis){this.hideAll();}else{this.main.show(true);this.bar.show(true);this.place();sfx.open();}this.redraw();}
   hideAll(){this.leaveCinema();this.main.show(false);this.side.show(false);this.bar.show(false);this.dlg.show(false);this.kbP.show(false);sfx.back();if(!this.hinted){this.hinted=true;this.toast('Menus escondidos','Toque em Início para trazer de volta.','House');}}
-  closeWin(w){w.show(false);sfx.back();this.redraw();}
-  pin(w){if(w===this.side){this.main.go(w.page,w.sec[w.page]);this.main.show(true);w.show(false);}else{const p=w.page;this.side.go(p,w.sec[p]);Object.assign(this.side.state(p),w.state(p));this.side.show(true);if(p!=='home')w.go('home');this.toast('Janela ao lado',`${PAGES[p].title} ficou à sua esquerda.`,'Pin');}this.redraw();}
+  closeWin(w){if(w===this.side){w.job?.close();w.browser?.close();w.job=w.browser=null;}w.show(false);sfx.back();this.redraw();}
+  // passa a janela para o lado (ou de volta). Se as duas têm algo aberto, trocam de lugar
+  pin(w){const m=this.main,d=this.side,p=w.page,k={jogar:'job',navegador:'browser'}[p],o=w===m?d:m;this.leaveCinema();
+    if(k){const mine=w[k],other=o[k];o[k]=mine;w[k]=other;}
+    const back=k&&w[k]&&o.vis&&o.page===p;o.go(p,w.sec[p]);if(!k)Object.assign(o.state(p),w.state(p));o.show(true);o.fit();
+    if(back)w.fit();else if(w===d){if(k&&w[k]){w[k].close();w[k]=null;}w.show(false);}else if(p!=='home')w.go('home');
+    if(o===d&&!back)this.toast('Janela ao lado',`${PAGES[p].title==='Em uso'?(d.job?.info.label||d.job?.info.name||'O app'):PAGES[p].title} foi para a sua esquerda.`,'Pin');this.redraw();}
   back(){if(this.stage==='login'){if(this.kbP.vis)this.kbP.show(false);else if(this.dlg.vis)this.dlg.show(false);else if(!this.login.back()&&bridge.native)bridge.exit();return;}if(this.stage!=='home')return;if(this.vr){this.toggleVR();return;}if(this.kbP.vis){this.kbP.show(false);return;}if(this.dlg.vis){this.dlg.show(false);return;}if(this.cinema){this.leaveCinema();return;}if(!this.main.vis){this.go(this.main.page);return;}if(this.main.back()){sfx.back();this.redraw();}else if(bridge.native)this.ask('Sair do Quest Mobile?','Volta para a tela inicial do celular.','Sair',()=>bridge.exit());}
   redraw(){for(const p of this.panels||[])p.dirty=true;} redrawSoon(){setTimeout(()=>{this.pollNotifs(true);this.redraw();},250);}
   help(){this.go('ajuda');}
@@ -106,13 +112,22 @@ class App{
   // ---------- ações reais ----------
   // tudo abre no painel; só sai do app quando a pessoa confirma
   outside(t,x,f){this.dlg.ask(t,x,[{label:'Cancelar'},{label:'Abrir fora',icon:'ExternalLink',kind:'blue',click:f}]);sfx.open();}
-  web(u){if(bridge.native){if(this.browser&&!this.browser.error){this.browser.pause(false);this.browser.nav('go',u);}else{this.browser?.close();this.browser=new Remote('web',u,1536,720,(e,r)=>this.onScreen(e,r));}}this.go('navegador');}
-  search(q){this.web('https://duckduckgo.com/?kl=br-pt&q='+encodeURIComponent(q));}
-  closeBrowser(){this.browser?.close();this.browser=null;this.leaveCinema();this.redraw();}
-  onScreen(e,r){if(e.type==='input'&&!this.kbP.vis&&this.showing(r.kind==='web'?'navegador':'jogar'))this.kb(e.pass?'Senha':e.label||'Escrever na página','',v=>r.text(v,e.enter),{value:e.value||'',pass:e.pass});if(e.type==='blocked')this.toast('Bloqueado',e.text,'Lock');if(e.type==='closed'){if(r===this.job)this.closeJob();else if(r===this.browser)this.closeBrowser();}this.redraw();}
-  playGame(id){const g=GAMES.find(q=>q.id===id);if(!g)return;if(!(this.job?.info===g)){this.job?.close();this.job=new g.cls(g,S.hi?.[id]||0,v=>{S.hi={...S.hi,[id]:v};save();});}this.go('jogar');}
-  openApp(a,tall){this.job?.close();const h=!!tall;this.job=new Remote('app',a.pkg,h?864:1536,h?1536:864,(e,r)=>this.onScreen(e,r));this.job.info=a;S.recent=[a.pkg,...S.recent.filter(x=>x!==a.pkg)].slice(0,12);save();this.go('jogar');this.main.fit();}
-  closeJob(){this.job?.close();this.job=null;this.leaveCinema();if(this.main.page==='jogar'&&!this.main.back())this.main.go('home');this.redraw();}
+  // cada janela (principal e a do lado) tem o próprio site e o próprio app
+  get wins(){return[this.main,this.side];}
+  shape(kind,tall){const n=this.wins.filter(w=>w.job?.kind==='app'||w.browser).length,fps=this.lite||n?30:60;if(kind==='web')return this.lite?[1280,592,fps]:[1536,720,fps];const[a,b]=this.lite?[1280,720]:[1536,864];return tall?[b,a,fps]:[a,b,fps];}
+  web(u,w=this.main){if(bridge.native){if(w.browser&&!w.browser.error){w.browser.pause(false);w.browser.nav('go',u);}else{w.browser?.close();w.browser=null;w.browser=new Remote('web',u,...this.shape('web'),(e,r)=>this.onScreen(e,r));}}if(w===this.side){w.show(true);w.go('navegador');this.redraw();}else this.go('navegador');}
+  search(q,w){this.web('https://duckduckgo.com/?kl=br-pt&q='+encodeURIComponent(q),w);}
+  closeBrowser(w=this.main){w.browser?.close();w.browser=null;if(w===this.main)this.leaveCinema();this.redraw();}
+  onScreen(e,r){const w=this.wins.find(w=>w.job===r||w.browser===r);if(!w)return;if(e.type==='input'&&!this.kbP.vis&&w.vis&&w.page===(r.kind==='web'?'navegador':'jogar'))this.kb(e.pass?'Senha':e.label||'Escrever na página','',v=>r.text(v,e.enter),{value:e.value||'',pass:e.pass});if(e.type==='blocked')this.toast('Bloqueado',e.text,'Lock');if(e.type==='closed')r===w.job?this.closeJob(w):this.closeBrowser(w);this.redraw();}
+  playGame(id){const g=GAMES.find(q=>q.id===id),w=this.main;if(!g)return;const run=()=>{if(w.job?.info!==g){w.job?.close();w.job=new g.cls(g,S.hi?.[id]||0,v=>{S.hi={...S.hi,[id]:v};save();});}this.go('jogar');};this.room(g.name,run,()=>{this.toSide();run();});}
+  // já tem algo aberto: a pessoa escolhe entre trocar ou deixar os dois
+  room(name,swap,both){const j=this.main.job;if(!j||j.error||(j.info.name||j.info.label)===name)return swap();this.dlg.ask(name,`${j.info.name||j.info.label} está aberto na janela principal.`,[{label:'Cancelar'},{label:'Trocar',click:swap},{label:'Deixar os dois',icon:'Pin',kind:'blue',click:both}]);sfx.open();}
+  toSide(){const m=this.main,s=this.side;s.job?.close();s.job=m.job;m.job=null;s.go('jogar');s.show(true);}
+  openApp(a,tall,w=this.main){const o=this.wins.find(q=>q!==w&&q.job?.info.pkg===a.pkg);if(o)return this.toast(a.label+' já está aberto',o===this.side?'Está na janela ao lado.':'Está na janela principal.','Info');
+    if(w.job?.info.pkg===a.pkg&&!w.job.error&&(w.job.h>w.job.w)===!!tall){w===this.main?this.go('jogar'):w.show(true);return;}
+    w.job?.close();w.job=null;w.job=new Remote('app',a.pkg,...this.shape('app',tall),(e,r)=>this.onScreen(e,r));w.job.info=a;S.recent=[a.pkg,...S.recent.filter(x=>x!==a.pkg)].slice(0,12);save();if(w===this.main)this.go('jogar');else{w.show(true);w.go('jogar');sfx.open();}w.fit();this.redraw();}
+  closeJob(w=this.main){w.job?.close();w.job=null;if(w===this.side)w.show(false);else{this.leaveCinema();if(w.page==='jogar'&&!w.back())w.go('home');}this.redraw();}
+  playing(){const h=this.hover?.object.userData.panel,l=[h,...this.wins].filter(w=>w?.job?.stick&&w.vis&&w.page==='jogar');return l[0]?.job||null;}
   play(blob,name){this.movie?.close();this.movie=new Movie(blob,name,()=>{if(this.main.page==='videos')this.main.fit();this.redraw();});this.go('videos');}
   closeMovie(){this.movie?.close();this.movie=null;this.leaveCinema();this.main.fit();this.redraw();}
   pickVideo(){const i=document.createElement('input');i.type='file';i.accept='video/*';i.onchange=()=>i.files[0]&&this.play(i.files[0],i.files[0].name);i.click();}
@@ -120,11 +135,11 @@ class App{
   toggleCinema(){this.cinema=!this.cinema;document.body.classList.toggle('fold',this.cinema);this.bar.show(!this.cinema);this.main.fit();this.place();this.redraw();}
   leaveCinema(){if(this.cinema)this.toggleCinema();}
   static url(v){v=v.trim();if(!v)return null;if(/^https?:\/\//i.test(v))return v;if(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v))return'https://'+v;return null;}
-  openWebPrompt(v){this.kb('Pesquisar ou digitar endereço','',t=>{t=t.trim();if(t)App.url(t)?this.web(App.url(t)):this.search(t);},{value:v||''});}
+  openWebPrompt(v,w){this.kb('Pesquisar ou digitar endereço','',t=>{t=t.trim();if(t)App.url(t)?this.web(App.url(t),w):this.search(t,w);},{value:v||''});}
   addSite(){this.kb('Endereço do site (ex.: youtube.com)','',v=>{const u=App.url(v);if(!u)return v.trim()&&this.toast('Endereço inválido','Use algo como youtube.com','X');const n=u.replace(/^https?:\/\/(www\.)?/,'').split(/[./]/)[0];S.web=[...S.web.filter(q=>q.url!==u),{url:u,name:n[0].toUpperCase()+n.slice(1)}];save();this.toast('Site salvo',u,'Globe');this.redraw();});}
-  launch(a){const z=bridge.shizuku();if(z==='ok')return this.openApp(a);this.want=a;
+  launch(a){const z=bridge.shizuku();if(z==='ok')return this.room(a.label,()=>this.openApp(a),()=>{this.toSide();this.openApp(a);});this.want=a;
     this.dlg.ask(a.label,z==='ask'?'Para abrir aqui no painel, falta você permitir o Shizuku.':z==='old'?'Abrir no painel precisa do Android 10 ou mais novo.':'Para rodar aqui dentro do painel, o Android exige o Shizuku ligado. Sem ele, o app só abre em tela cheia.',[{label:'Tela cheia',click:()=>{if(!apps.launch(a.pkg))this.toast('Não consegui abrir',a.label,'X');}},...(z==='old'?[]:[z==='ask'?{label:'Permitir',kind:'blue',click:()=>bridge.shizukuAsk()}:{label:'Como ligar',kind:'blue',click:()=>this.go('shizuku')}]),{label:'Fechar'}]);sfx.open();}
-  appMenu(a){const f=S.fav.includes(a.pkg);this.dlg.ask(a.label,a.pkg,[{label:'Abrir',icon:'Play',kind:'blue',click:()=>this.launch(a)},{label:f?'Tirar dos favoritos':'Adicionar aos favoritos',icon:'Star',click:()=>{apps.fav(a.pkg);this.redraw();}},{label:'Informações do app',icon:'Info',click:()=>bridge.appInfo(a.pkg)},{label:'Desinstalar',icon:'Trash2',click:()=>bridge.uninstall(a.pkg)},{label:'Fechar',icon:'X'}]);sfx.open();}
+  appMenu(a){const f=S.fav.includes(a.pkg);this.dlg.ask(a.label,a.pkg,[{label:'Abrir',icon:'Play',kind:'blue',click:()=>this.launch(a)},...(bridge.shizuku()==='ok'?[{label:'Abrir ao lado',icon:'Pin',click:()=>this.openApp(a,false,this.side)}]:[]),{label:f?'Tirar dos favoritos':'Adicionar aos favoritos',icon:'Star',click:()=>{apps.fav(a.pkg);this.redraw();}},{label:'Informações do app',icon:'Info',click:()=>bridge.appInfo(a.pkg)},{label:'Desinstalar',icon:'Trash2',click:()=>bridge.uninstall(a.pkg)},{label:'Fechar',icon:'X'}]);sfx.open();}
   savePerson(name,tel){if(!name?.trim())return;S.people=[...S.people,{name:name.trim().slice(0,40),tel:(tel||'').trim()}];save();this.toast('Pessoa adicionada',name,'Users');this.redraw();}
   addPerson(){const type=()=>this.kb('Nome da pessoa','',n=>n.trim()&&this.kb(`Número de ${n.trim()} (com DDD, ex.: 5571999990000)`,'',t=>this.savePerson(n,t)));if(bridge.native||navigator.contacts?.select)this.dlg.ask('Adicionar pessoa','De onde vem o contato?',[{label:'Digitar',icon:'Keyboard',click:type},{label:'Agenda',icon:'Users',kind:'blue',click:()=>bridge.pickContact()}]);else type();}
   person(p){const n=(p.tel||'').replace(/[^\d+]/g,'');this.dlg.ask(p.name,p.tel||'Sem número salvo',[{label:'Fechar'},{label:'Ligar',icon:'Phone',disabled:!n,click:()=>this.outside('Ligar?','A ligação abre o telefone do celular.',()=>bridge.openUrl('tel:'+n))},{label:'Mensagem',icon:'MessageCircle',kind:'blue',disabled:!n,click:()=>this.outside('Mandar mensagem?','A conversa abre no WhatsApp, fora do Quest Mobile.',()=>bridge.openUrl('https://wa.me/'+n.replace('+','')))}]);}
@@ -143,7 +158,7 @@ class App{
       if(!(this.cur?.page==='capturas'))this.go('capturas');}this.redraw();}
   // ---------- ajustes ----------
   set(k,v){set(k,v);} mood(k){set('mood',k);} nextMood(){const l=Object.keys(MOODS);this.mood(l[(l.indexOf(S.mood)+1)%l.length]);this.toast('Ambiente',MOODS[S.mood].name,'Sun');}
-  changed(k,v){if(k==='mood')this.env.mood(v);if(k==='dist')this.place();if(k==='volume')setVol();if(k==='ambient')ambient(v);if(k==='shadows'){this.noSh=false;this.env.sun.castShadow=v;this.env.refreshShadows();}if(k==='fps')$('#fps').hidden=!v;
+  changed(k,v){this.wd=true;if(k==='mood')this.env.mood(v);if(k==='dist')this.place();if(k==='volume')setVol();if(k==='ambient')ambient(v);if(k==='shadows'){this.noSh=false;this.env.sun.castShadow=v&&!this.lite;this.env.refreshShadows();}if(k==='fps')$('#fps').hidden=!v;
     if(k==='quality')this.ask('Trocar a qualidade?','A cena precisa ser montada de novo. Suas páginas e ajustes ficam salvos.','Recarregar',()=>location.reload());if(k==='stick')this.input.labels();if(k==='hands')$('#bHands').classList.toggle('on',v);this.redraw();}
   volume(v){if(bridge.native)bridge.setVolume(v);else set('volume',v);this.redraw();} brightness(v){if(bridge.native)bridge.setBrightness(v);else set('bright',.5+v);this.redraw();}
   async toggleGyro(){const on=!S.gyro;if(on){const ok=await this.input.gyro(true);set('gyro',ok);this.toast(ok?'Sensor ligado':'Sensor indisponível',ok?'Vire o celular para olhar em volta.':'O aparelho ou o navegador não liberou o giroscópio.',ok?'Smartphone':'X');}else{this.input.gyro(false);set('gyro',false);this.toast('Sensor desligado','Arraste a tela para olhar.','Smartphone');}}
@@ -175,19 +190,29 @@ class App{
     if(this.grabbing){const g=this.grabbing;this.ray.setFromCamera(a,cam);const w=this.ray.ray.at(g.d,V()).add(g.off);w.y=clamp(w.y,.5,3.2);const c=cam.position;this.ui.updateMatrixWorld();const l=this.ui.worldToLocal(w.clone());g.p.g.position.lerp(l,1-Math.exp(-18*dt));const d=c.clone().sub(w);g.p.g.rotation.set(-Math.asin(clamp(d.y/d.length(),-1,1))*.6,Math.atan2(d.x,d.z)-this.ui.rotation.y,0,'YXZ');}
     if(this.vr&&S.dwell&&hp){const id=hp.ui.hov;if(id&&id===this.dw?.id){this.dw.t+=dt;if(this.dw.t>1.5&&!this.dw.done){this.dw.done=true;this.press('right');this.release();}}else this.dw={id,t:0};}
     let target,hit=null;if(h){target=h.point.clone();hit={normal:h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):null};}else{this.ray.setFromCamera(a,cam);target=this.ray.ray.at(3.2,V());}
-    for(const k in this.hands)this.hands[k].update(dt,this.t,cam,target,k===this.active?hit:null,k===this.active,S.hands&&this.hands[k].rise>.02,this.vr,I?.moving,this.kbP.vis);
+    for(const k in this.hands)this.hands[k].update(dt,this.t,cam,target,k===this.active?hit:null,k===this.active,S.hands&&this.hands[k].rise>.02,this.vr,I?.moving,this.kbP.vis,this.lite);
     if(I?.tp){const d=this.ray.setFromCamera({x:-.05,y:.12},cam)||this.ray.ray.direction;this.tp.update(true,this.hands.left.muzzle||cam.position,this.ray.ray.direction,this.t);}else this.tp.update(false);
     if(this.toastP.vis&&performance.now()>this.toastP.until)this.toastP.show(false);
     const bz=this.kbP.vis;if(this._bz!==bz){this._bz=bz;this.bar.g.position.y=bz?-3:1.03;}
     for(const w of[this.main,this.side])if(w.page==='capturas'&&w.st.capturas?.video&&!w.st.capturas.video.paused)w.dirty=true;
     for(const p of this.panels)p.update(dt);for(const w of[this.main,this.side])w.screen.update(dt);
-    this.browser?.pause(!this.showing('navegador'));this.job?.pause(!this.showing('jogar'));this.movie?.pause(!this.showing('videos'));if(this.movie&&!this.movie.v.paused&&this.showing('videos')&&(this._vt=(this._vt||0)+dt)>.5){this._vt=0;this.main.dirty=this.side.dirty=true;}
-    if(this.job&&this.job.ready!==this._jr){this._jr=this.job.ready;this.redraw();}this.pipe.m.uniforms.dim.value=damp(this.pipe.m.uniforms.dim.value,this.cinema?.10:1,4,dt);this.env.update(this.t);this.lobby.update(this.t);this.r.toneMappingExposure=this.env.baseExp*(bridge.native?1:S.bright)*.98;this.draw();
+    for(const w of this.wins){w.browser?.pause(!(w.vis&&w.page==='navegador'));w.job?.pause(!(w.vis&&w.page==='jogar'));if(w.job&&w.job.ready!==w._jr){w._jr=w.job.ready;w.dirty=true;}}this.movie?.pause(!this.showing('videos'));if(this.movie&&!this.movie.v.paused&&this.showing('videos')&&(this._vt=(this._vt||0)+dt)>.5){this._vt=0;this.main.dirty=this.side.dirty=true;}
+    this.pipe.m.uniforms.dim.value=damp(this.pipe.m.uniforms.dim.value,this.cinema?.10:1,4,dt);this.env.update(this.t);this.lobby.update(this.t);this.r.toneMappingExposure=this.env.baseExp*(bridge.native?1:S.bright)*.98;if(this.changedView(dt))this.draw();
   }
-  draw(){this.r.info.autoReset=false;this.r.info.reset();if(this.vr)this.stereo.render(this.pipe,this.scene,this.cam,S.ipd,S.lens,this.ws);else this.pipe.render(this.scene,[{cam:this.cam,x:0,w:1}],this.ws);this.tris=this.r.info.render.triangles;}
+  // no Leve, se nada mudou na tela o quadro anterior continua valendo: menos calor e mais fôlego para os apps
+  changedView(dt){if(!this.lite||this.stage!=='home'||this.tp.g.visible||this.grabbing||this.wd)return true;
+    let go=false;for(const p of this.panels){if(p.drew){p.drew=false;go=true;}}for(const w of this.wins){const s=w.screen.src;if(!s||!w.screen.m.visible)continue;if(s.fresh){s.fresh=false;go=true;}else if(s.stick&&!s.paused||s.v&&!s.v.paused)go=true;}
+    if(this.wake>0){this.wake-=dt;go=true;}const c=this.cam,v=[...c.position.toArray(),...c.quaternion.toArray(),c.fov/90,c.aspect,this.pipe.m.uniforms.dim.value,this.dpr,this.ws];for(const k in this.hands){const h=this.hands[k];v.push(...h.obj.position.toArray(),...h.obj.quaternion.toArray(),...h.dot.position.toArray(),h.dot.visible?1:0,h.obj.visible?1:0,h.inp.sx||0,h.inp.sy||0);}
+    for(const p of this.panels)v.push(p.open,p.g.position.x,p.g.position.y,p.g.position.z,p.g.rotation.y);const o=this._uk;if(!o||o.length!==v.length)go=true;else for(let i=0;i<v.length;i++)if(Math.abs(v[i]-o[i])>.00015){go=true;break;}
+    if(go)this._uk=v;return go;}
+  draw(){this.drawn=(this.drawn||0)+1;this.r.info.autoReset=false;this.r.info.reset();
+    // o cenário só é redesenhado quando a visão mexe; parado, reaproveita a última imagem
+    const c=this.cam,k=[...c.position.toArray(),...c.quaternion.toArray(),c.fov/90,c.aspect,this.vr?S.ipd*10:0],o=this._wk;let mv=!o||o.length!==k.length;if(!mv)for(let i=0;i<k.length;i++)if(Math.abs(k[i]-o[i])>.00025){mv=true;break;}
+    const n=this.stage==='home'?this.Q.every:2;this._wn=(this._wn||0)+1;const fresh=mv||this.wd||this.r.shadowMap.needsUpdate||(n&&this._wn%n===0);if(fresh){this._wk=k;this.wd=false;}
+    if(this.vr)this.stereo.render(this.pipe,this.scene,this.cam,S.ipd,S.lens,this.ws,fresh);else this.pipe.render(this.scene,[{cam:this.cam,x:0,w:1}],this.ws,null,fresh);if(fresh)this.tris=this.r.info.render.triangles;}
   endTeleport(){if(this.tp.ok&&this.tp.end){const e=this.tp.end;$('#fade').classList.add('on');setTimeout(()=>{const dx=e.x-this.player.x,dz=e.z-this.player.z;this.player.x=e.x;this.player.z=e.z;$('#fade').classList.remove('on');sfx.up();},130);}else sfx.back();}
   // mede o desempenho e ajusta a resolução sozinho no modo automático
-  meter(ms){const A=this.acc_;if(document.hidden||ms>400)return;A.n++;A.t+=ms;if(A.t<1500)return;this.fps=A.n/A.t*1000;A.n=A.t=0;if(S.fps)$('#fps').textContent=Math.round(this.fps)+' FPS';
-    if(S.quality==='auto'){const cap=Math.min(this.dpr,this.Q.dpr),lo=Math.min(.85,cap);let d=this.ws;if(this.fps<42)d=Math.max(lo,d-.15);else if(this.fps>56&&d<cap&&(this.good=(this.good||0)+1)>3){d=Math.min(cap,d+.12);this.good=0;}if(this.fps<26&&d<=lo&&this.env.sun.castShadow&&!this.noSh){this.noSh=true;this.env.sun.castShadow=false;}if(d!==this.ws){if(d<this.ws)this.good=-8;this.ws=d;}}}
+  meter(ms){const A=this.acc_;if(document.hidden||ms>400)return;A.n++;A.t+=ms;if(A.t<1500)return;this.fps=A.n/A.t*1000;A.n=A.t=0;if(S.quality==='auto'&&!this.lite&&!this.hint&&this.stage==='home'){this.slow=this.fps<30?(this.slow||0)+1:0;if(this.slow>5){this.hint=true;this.toast('Está travando?','Em Configurações → Imagem, escolha a qualidade Leve.','Cpu');}}if(S.fps)$('#fps').textContent=Math.round(this.fps)+' FPS';
+    if(S.quality==='auto'){const cap=Math.min(this.dpr,this.Q.dpr),lo=Math.min(this.lite?.6:.75,cap);let d=this.ws;if(this.fps<42){if(d<=lo&&this.dpr>1.7&&!media.rec){this.dpr=Math.max(1.7,this.dpr-.4);this.resize();}d=Math.max(lo,d-.15);}else if(this.fps>56&&d<cap&&(this.good=(this.good||0)+1)>3){d=Math.min(cap,d+.12);this.good=0;}if(this.fps<26&&d<=lo&&this.env.sun.castShadow&&!this.noSh){this.noSh=true;this.env.sun.castShadow=false;}if(d!==this.ws){if(d<this.ws)this.good=-8;this.ws=d;}}}
 }
 window.app=new App();window.app.boot();
