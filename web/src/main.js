@@ -31,14 +31,14 @@ class App{
     await B.ready(this.build());await B.logo();this.showLogin();window.__ready=true;this.run();await B.done();
   }
   async build(){
-    const cv=$('#gl');let r;try{r=this.r=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance',stencil:false});}catch(e){fail('Este aparelho não abriu o WebGL 2','Atualize o Chrome e o Android System WebView na Play Store e tente de novo.');return new Promise(()=>{});}
+    const cv=$('#gl');let r;try{r=this.r=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance',stencil:false});}catch(e){fail('Este aparelho não abriu o WebGL 2','Atualize o Chrome e o Android System WebView na Play Store e tente de novo.');return new Promise(()=>{});}
     r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.shadowMap.autoUpdate=false;
     cv.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('A placa de vídeo reiniciou','Toque em Recarregar para voltar.');});
     const mem=navigator.deviceMemory||4,weak=mem<=3||(navigator.hardwareConcurrency||8)<=4;
     const lv=S.quality==='auto'?(weak?'low':'mid'):S.quality;this.Q={low:{detail:1,shadow:1024,dpr:1.1},mid:{detail:2,shadow:1536,dpr:1.75},high:{detail:2,shadow:2048,dpr:2.5}}[lv];
     // interface sempre nativa; só o cenário (ws) varia
-    this.dpr=Math.min(devicePixelRatio||1,3);this.ws=Math.min(this.dpr,lv==='mid'?1.4:this.Q.dpr);this.pipe=new Pipe(r);
-    this.scene=new THREE.Scene();this.cam=new THREE.PerspectiveCamera(58,1,.04,900);this.cam.rotation.order='YXZ';this.player=V(0,EYE,.9);this.yaw=0;this.pitch=-.055;this.zoom=1;this.scene.add(this.cam);
+    this.dpr=Math.min(devicePixelRatio||1,3);this.ws=Math.min(this.dpr,lv==='mid'?1.4:this.Q.dpr);
+    this.scene=new THREE.Scene();this.pipe=new Pipe(r,this.scene);this.cam=new THREE.PerspectiveCamera(58,1,.04,900);this.cam.rotation.order='YXZ';this.player=V(0,EYE,.9);this.yaw=0;this.pitch=-.055;this.zoom=1;this.scene.add(this.cam);
     this.resize();addEventListener('resize',()=>this.resize());
     const prog=p=>{$('#boot em').style.transform=`scaleX(${p})`;};
     this.env=new Environment(r,this.scene,this.Q);await this.env.build(prog);this.env.mood(S.mood);
