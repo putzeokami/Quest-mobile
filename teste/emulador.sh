@@ -25,6 +25,6 @@ timeout 25 adb shell "${SP}lib/x86_64/libshizuku.so" < /dev/null; sleep 3; adb s
 adb logcat -c
 adb shell am start -n com.vrhome.mobile/.MainActivity; sleep 25
 PID=$(adb shell pidof com.vrhome.mobile | tr -d '\r'); adb forward tcp:9222 localabstract:webview_devtools_remote_$PID
-timeout 780 node teste/roteiro.mjs
+EMU=$(pgrep -f 'qemu-system' | head -1); timeout 600 node teste/roteiro.mjs & N=$!; while kill -0 $N 2>/dev/null; do kill -0 $EMU 2>/dev/null || { echo EMULADOR CAIU; kill $N; touch /tmp/caiu; }; sleep 2; done
 timeout 30 adb logcat -d | grep -iE "QuestMobile|AndroidRuntime|FATAL|chromium.*(ERROR|console)|vrhome|MediaCodec.*rror" | tail -120 > out/logcat.txt
 timeout 30 adb logcat -d | grep -iE "gl_|gles|gpu|context|lowmemory|lmkd|SharedImage|Skia" | tail -150 > out/gpu.txt
