@@ -13,13 +13,13 @@ A conta é fictícia e fica só no aparelho, sem servidor. Cada conta tem os pr�
 1. Crie um repositório e envie o arquivo `VR-Home-Mobile-Projeto.zip` (Add file → Upload files).
 2. Add file → Create new file, com o nome `.github/workflows/apk.yml`. Cole o conteúdo do arquivo `apk.yml` e salve.
 3. Abra a aba **Actions**, toque em **Gerar APK** e espere terminar. Se der erro, copie o texto em vermelho.
-4. No fim da página da execução, baixe **VR-Home-Mobile-APK**. É um ZIP com o APK dentro.
+4. No fim da página da execução, baixe **Quest-Mobile.apk**.
 
 No computador, também dá para abrir a pasta `android` no Android Studio e usar Build → Build APK.
 
 ## Instalar (Android 8 ou mais novo)
 
-1. Extraia o ZIP e toque no `VR-Home-Mobile.apk`.
+1. Toque no `Quest-Mobile.apk`.
 2. Se o Android pedir, libere "Instalar apps desconhecidos" para o app de arquivos.
 3. Para ver as notificações do celular dentro do Quest Mobile: Configurações → Android → Acesso às notificações.
    No Android 13 ou mais novo pode ser preciso antes ir em Informações do app → três pontinhos → Permitir configurações restritas.

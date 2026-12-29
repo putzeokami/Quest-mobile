@@ -32,9 +32,18 @@ jobs:
           [ -f "$K" ] || keytool -genkeypair -keystore "$K" -storepass vrhome-teste -keypass vrhome-teste -alias vrhome -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Quest Mobile Teste"
       - name: Compilar
         run: gradle -p android assembleRelease --no-daemon --stacktrace
-      - run: cp android/app/build/outputs/apk/release/app-release.apk VR-Home-Mobile.apk
-      - uses: actions/upload-artifact@v4
+      - run: cp android/app/build/outputs/apk/release/app-release.apk Quest-Mobile.apk
+      - name: Conferir o APK
+        run: |
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          ls -l Quest-Mobile.apk
+          "$B/apksigner" verify --verbose Quest-Mobile.apk
+          "$B/aapt2" dump badging Quest-Mobile.apk | grep -E "^package|launchable-activity"
+          unzip -p Quest-Mobile.apk assets/index.html | cmp - android/app/src/main/assets/index.html
+          test "$(stat -c %s Quest-Mobile.apk)" -gt 700000
+      # sem ZIP em volta: o download já é o APK
+      - uses: actions/upload-artifact@v7
         with:
-          name: VR-Home-Mobile-APK
-          path: VR-Home-Mobile.apk
+          path: Quest-Mobile.apk
+          archive: false
           if-no-files-found: error
