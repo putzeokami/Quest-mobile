@@ -28,12 +28,21 @@ No computador, também dá para abrir a pasta `android` no Android Studio e usar
 
 Lista e abertura de apps instalados, notificações do Android, volume e brilho do celular, galeria, armazenamento e atalhos do sistema. No navegador, essas partes avisam que não estão disponíveis.
 
+## O que roda dentro do painel
+
+- **Navegador** próprio, com favoritos, teclado flutuante e modo cinema. Links que tentam abrir outro app são bloqueados.
+- **Jogos** da Loja: Torre do Deserto, Corrida nas Dunas, Quebra-Blocos e Cobrinha Neon. Funcionam sem internet.
+- **Vídeos** do celular e os gravados no app.
+- **Apps instalados**, com o Shizuku ligado (Android 10 ou mais novo). Passo a passo em Configurações → Android → Apps dentro do painel.
+
 ## Limites
 
-- O celular mede só rotação (3DoF). Posição da cabeça e das mãos (6DoF) não existe aqui, e o app não finge ter.
-- Apps abrem por cima do Quest Mobile, em tela cheia. O Android não deixa um app comum colocar outro dentro de um painel 3D.
+- O celular mede só rotação (3DoF). Posição da cabeça e das mãos (6DoF) não existe aqui.
+- Sem o Shizuku, o Android só deixa abrir outros apps em tela cheia. Depois de reiniciar o celular, é preciso ligar o Shizuku de novo.
+- Alguns apps se recusam a rodar em tela virtual ou aparecem pretos por proteção, como bancos e filmes por assinatura.
+- O login do Google costuma ser recusado em navegadores dentro de outros apps.
+- O navegador do painel ainda não baixa arquivos e tem uma aba só.
 - "Transmitir" abre o espelhamento de tela do Android. Não há live para redes sociais.
-- A gravação pega a cena 3D e o microfone, se ligado. Não grava outros apps.
 
 ## Código
 
@@ -41,8 +50,9 @@ Lista e abertura de apps instalados, notificações do Android, volume e brilho 
 - `web/src/controllers`: modelo 3D dos controles, laser e salto
 - `web/src/ui`: painéis curvos, barra, teclado e as páginas
 - `web/src/core`: abertura, contas, entrada, ponte com o Android, mídia, som e estado
-- `web/src/vr`: modo VR Box
-- `android`: app nativo em Java, sem bibliotecas externas
+- `web/src/run`: jogos, vídeo e telas de sites e apps
+- `web/src/vr`: modo VR Box e desenho em duas camadas
+- `android`: app nativo em Java. A única biblioteca externa é a do Shizuku
 
 Para mudar a cena: `cd web && npm install && npm run build`. O resultado vai para `web/dist` e para dentro do projeto Android.
 
